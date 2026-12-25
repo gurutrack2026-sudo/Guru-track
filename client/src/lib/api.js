@@ -1,5 +1,12 @@
+// Route production *.vercel.app traffic through the same-origin /api/* proxy defined in
+// client/vercel.json so session cookies are always first-party (works on mobile Safari/Chrome/Brave),
+// even if a legacy VITE_API_URL pointing at *.onrender.com is still set in Vercel env.
+const isVercelHost =
+  typeof window !== 'undefined' && /\.vercel\.app$/i.test(window.location.hostname);
 const rawBase =
-  import.meta.env.VITE_API_URL !== undefined
+  !import.meta.env.DEV && isVercelHost
+    ? ''
+    : import.meta.env.VITE_API_URL !== undefined
     ? import.meta.env.VITE_API_URL
     : import.meta.env.DEV
     ? 'http://localhost:5000'
