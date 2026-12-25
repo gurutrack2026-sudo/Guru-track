@@ -1,0 +1,13 @@
+.git
+.local-mongo-data
+Guru-track
+client/node_modules
+client/dist
+server/node_modules
+server/smart-design-engine/.venv
+ai-worker/.venv
+server/.env
+client/.env
+*.log
+**/__pycache__
+**/*.pyc

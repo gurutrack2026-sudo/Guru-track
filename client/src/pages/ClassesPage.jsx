@@ -87,8 +87,8 @@ export function ClassesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-zinc-900">Classes & Divisions</h1>
-        <p className="text-sm text-zinc-600 mt-1">
+        <h1 className="text-2xl font-bold text-ink">Classes & Divisions</h1>
+        <p className="text-sm text-ink/75 mt-1">
           Configure Standards/Classes, divisions (comma-separated, e.g. A, B), and academic session.
         </p>
       </div>
@@ -96,14 +96,14 @@ export function ClassesPage() {
       {error && <AlertBanner type="error" message={error} onClose={() => setError('')} />}
       {success && <AlertBanner type="success" message={success} onClose={() => setSuccess('')} />}
 
-      <div className="bg-white border border-zinc-200 rounded-xl p-5">
-        <h2 className="text-base font-bold text-zinc-900 mb-3 flex items-center gap-2">
-          <Plus className="h-4 w-4 text-emerald-700" />
+      <div className="bg-cream border border-ink/20 rounded-xl p-5">
+        <h2 className="text-base font-bold text-ink mb-3 flex items-center gap-2">
+          <Plus className="h-4 w-4 text-ink" />
           {editingId ? 'Edit Class' : 'Add New Class'}
         </h2>
         <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
           <div>
-            <label className="block text-xs font-medium text-zinc-700 mb-1">
+            <label className="block text-xs font-medium text-ink/80 mb-1">
               Class Name *
             </label>
             <input
@@ -112,11 +112,11 @@ export function ClassesPage() {
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="e.g. Standard 11"
-              className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm"
+              className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-zinc-700 mb-1">
+            <label className="block text-xs font-medium text-ink/80 mb-1">
               Divisions (comma-separated) *
             </label>
             <input
@@ -125,11 +125,11 @@ export function ClassesPage() {
               value={form.divisionsText}
               onChange={(e) => setForm({ ...form, divisionsText: e.target.value })}
               placeholder="A, B"
-              className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm uppercase"
+              className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm uppercase"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-zinc-700 mb-1">
+            <label className="block text-xs font-medium text-ink/80 mb-1">
               Academic Year *
             </label>
             <input
@@ -137,24 +137,24 @@ export function ClassesPage() {
               required
               value={form.academicYear}
               onChange={(e) => setForm({ ...form, academicYear: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm"
+              className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-zinc-700 mb-1">
+            <label className="block text-xs font-medium text-ink/80 mb-1">
               Display Order
             </label>
             <input
               type="number"
               value={form.numericOrder}
               onChange={(e) => setForm({ ...form, numericOrder: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm"
+              className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm"
             />
           </div>
           <div className="flex gap-2">
             <button
               type="submit"
-              className="flex-1 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700"
+              className="flex-1 px-4 py-2 rounded-lg bg-ink text-cream text-sm font-semibold hover:bg-ink"
             >
               {editingId ? 'Save' : 'Add Class'}
             </button>
@@ -170,7 +170,7 @@ export function ClassesPage() {
                     numericOrder: classes.length + 1,
                   });
                 }}
-                className="px-3 py-2 rounded-lg border border-zinc-300 text-sm"
+                className="px-3 py-2 rounded-lg border border-ink/35 text-sm"
               >
                 Cancel
               </button>
@@ -179,7 +179,7 @@ export function ClassesPage() {
         </form>
       </div>
 
-      <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden">
+      <div className="bg-cream border border-ink/20 rounded-xl overflow-hidden">
         {classes.length === 0 ? (
           <div className="p-6">
             <EmptyState
@@ -190,8 +190,8 @@ export function ClassesPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-zinc-200 text-sm">
-              <thead className="bg-stone-50 text-left text-xs font-semibold text-zinc-600 uppercase">
+            <table className="min-w-full divide-y divide-ink/20 text-sm">
+              <thead className="bg-cream text-left text-xs font-semibold text-ink/75 uppercase">
                 <tr>
                   <th className="px-4 py-3">Class</th>
                   <th className="px-4 py-3">Divisions</th>
@@ -201,16 +201,16 @@ export function ClassesPage() {
                   <th className="px-4 py-3 text-right">Edit</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100">
+              <tbody className="divide-y divide-ink/15">
                 {classes.map((c) => (
-                  <tr key={c._id} className="hover:bg-stone-50/60">
-                    <td className="px-4 py-3 font-semibold text-zinc-900">{c.name}</td>
+                  <tr key={c._id} className="hover:bg-ink/5">
+                    <td className="px-4 py-3 font-semibold text-ink">{c.name}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {c.divisions.map((d) => (
                           <span
                             key={d}
-                            className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 text-xs font-semibold"
+                            className="px-2 py-0.5 rounded bg-ink/5 text-ink text-xs font-semibold"
                           >
                             {d}
                           </span>
@@ -219,7 +219,7 @@ export function ClassesPage() {
                     </td>
                     <td className="px-4 py-3">{c.academicYear}</td>
                     <td className="px-4 py-3">{c.studentCount}</td>
-                    <td className="px-4 py-3 text-emerald-700 font-semibold">{c.readyCount}</td>
+                    <td className="px-4 py-3 text-ink font-semibold">{c.readyCount}</td>
                     <td className="px-4 py-3 text-right">
                       <button
                         type="button"
@@ -232,7 +232,7 @@ export function ClassesPage() {
                             numericOrder: c.numericOrder || 1,
                           });
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-zinc-200 text-xs font-medium hover:bg-zinc-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-ink/20 text-xs font-medium hover:bg-ink/5"
                       >
                         <Edit3 className="h-3.5 w-3.5" /> Edit
                       </button>

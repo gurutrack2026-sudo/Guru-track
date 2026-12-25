@@ -4,12 +4,12 @@ export function TermsPage() {
   return (
     <LegalLayout
       title="Terms and Conditions (Draft)"
-      subtitle="Draft terms governing authorized use of the Identicard school ID-card management portal. Review with qualified legal counsel and replace bracketed placeholders before production deployment."
+      subtitle="Draft terms governing authorized use of the GuruTrack school ID-card management portal. Review with qualified legal counsel and replace bracketed placeholders before production deployment."
     >
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">1. Acceptance &amp; Scope</h2>
+        <h2 className="text-lg font-bold text-ink">1. Acceptance &amp; Scope</h2>
         <p>
-          These draft Terms govern access to and use of the Identicard application operated by{' '}
+          These draft Terms govern access to and use of the GuruTrack application operated by{' '}
           <strong>[LEGAL ENTITY NAME]</strong> (<strong>[REGISTERED ADDRESS]</strong>). By
           accessing an authorized account, the participating school and its authorized staff
           agree to follow these Terms and applicable laws.
@@ -17,7 +17,7 @@ export function TermsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">2. Account Access &amp; Invitations</h2>
+        <h2 className="text-lg font-bold text-ink">2. Account Access &amp; Invitations</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>Public self-registration for school or administrator accounts is disabled.</li>
           <li>
@@ -34,8 +34,8 @@ export function TermsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">3. Authorized Use &amp; Restrictions</h2>
-        <p>Users may access Identicard only within their assigned school and role permissions. Users must not:</p>
+        <h2 className="text-lg font-bold text-ink">3. Authorized Use &amp; Restrictions</h2>
+        <p>Users may access GuruTrack only within their assigned school and role permissions. Users must not:</p>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>Attempt to view, alter, export, or download records belonging to another school or unassigned class.</li>
           <li>Bypass authentication, CSRF protections, rate limits, file validation, or incomplete-card print checks.</li>
@@ -46,7 +46,7 @@ export function TermsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">4. Responsibility for Uploaded Information</h2>
+        <h2 className="text-lg font-bold text-ink">4. Responsibility for Uploaded Information</h2>
         <p>
           Each participating school is responsible for the accuracy, completeness, and
           lawfulness of student records, contact details, school logos, template assets, and
@@ -57,7 +57,7 @@ export function TermsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">5. Data Export &amp; Account Closure</h2>
+        <h2 className="text-lg font-bold text-ink">5. Data Export &amp; Account Closure</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
             Authorized Principals may export a point-in-time ZIP backup containing their
@@ -75,7 +75,7 @@ export function TermsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">6. Suspension &amp; Deactivation</h2>
+        <h2 className="text-lg font-bold text-ink">6. Suspension &amp; Deactivation</h2>
         <p>
           Access for a user account or school workspace may be disabled or suspended where:
           requested by the school&apos;s Principal or authorized administrator; credentials are
@@ -86,7 +86,7 @@ export function TermsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">7. Disclaimers &amp; Liability</h2>
+        <h2 className="text-lg font-bold text-ink">7. Disclaimers &amp; Liability</h2>
         <p>
           This software is provided as-is pending formal commercial and legal review. We do not
           guarantee uninterrupted uptime or error-free background removal output; staff must
@@ -97,7 +97,7 @@ export function TermsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">8. Contact Details</h2>
+        <h2 className="text-lg font-bold text-ink">8. Contact Details</h2>
         <ul className="list-disc pl-5 space-y-1">
           <li>Operator: <strong>[LEGAL ENTITY NAME]</strong></li>
           <li>Address: <strong>[REGISTERED ADDRESS]</strong></li>

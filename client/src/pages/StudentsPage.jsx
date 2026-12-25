@@ -15,6 +15,8 @@ import {
 import { apiRequest, resolveApiAssetUrl, triggerBlobDownload } from '../lib/api';
 import { AlertBanner, EmptyState, LoadingState } from '../components/StatusFeedback';
 import { PassportPhotoStudio } from '../components/PassportPhotoStudio';
+import { CardPreviewCanvas } from '../components/CardPreviewCanvas';
+import { useAuth } from '../context/AuthContext';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -29,10 +31,27 @@ const EMPTY_FORM = {
   division: 'A',
   rollNumber: '',
   academicYear: '2026-27',
+  customFields: {},
 };
 
+const BUILT_IN_KEYS = new Set([
+  'fullName',
+  'admissionNumber',
+  'classDivision',
+  'rollNumber',
+  'dateOfBirth',
+  'bloodGroup',
+  'mobileNumber',
+  'address',
+  'academicYear',
+]);
+
 export function StudentsPage() {
+  const { school } = useAuth();
   const [classes, setClasses] = useState([]);
+  const [fieldSchema, setFieldSchema] = useState([]);
+  const [activeTemplate, setActiveTemplate] = useState(null);
+  const [previewStudentCard, setPreviewStudentCard] = useState(null);
   const [students, setStudents] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [serverRemoveBgConfigured, setServerRemoveBgConfigured] = useState(false);
@@ -64,6 +83,12 @@ export function StudentsPage() {
   useEffect(() => {
     apiRequest('/api/classes')
       .then((res) => setClasses(res.classes || []))
+      .catch(() => {});
+    apiRequest('/api/school/student-fields')
+      .then((res) => setFieldSchema(res.fields || []))
+      .catch(() => {});
+    apiRequest('/api/templates/active')
+      .then((res) => setActiveTemplate(res.template || null))
       .catch(() => {});
   }, []);
 
@@ -115,13 +140,14 @@ export function StudentsPage() {
       fullName: student.fullName || '',
       admissionNumber: student.admissionNumber || '',
       dateOfBirth: student.dateOfBirth || '',
-      bloodGroup: student.bloodGroup || 'O+',
+      bloodGroup: student.bloodGroup || '',
       address: student.address || '',
       mobileNumber: student.mobileNumber || '',
       classId: student.classId || '',
       division: student.division || 'A',
       rollNumber: student.rollNumber || '',
       academicYear: student.academicYear || '2026-27',
+      customFields: { ...(student.customFields || {}) },
     });
     setFormError('');
     setModalOpen(true);
@@ -134,17 +160,19 @@ export function StudentsPage() {
     setSuccess('');
     try {
       if (editingStudent) {
-        await apiRequest(`/api/students/${editingStudent._id}`, {
+        const res = await apiRequest(`/api/students/${editingStudent._id}`, {
           method: 'PUT',
           body: form,
         });
         setSuccess(`Updated ${form.fullName} (${form.admissionNumber}).`);
+        if (activeTemplate && res.student) setPreviewStudentCard(res.student);
       } else {
-        await apiRequest('/api/students', {
+        const res = await apiRequest('/api/students', {
           method: 'POST',
           body: form,
         });
         setSuccess(`Added student ${form.fullName} (${form.admissionNumber}).`);
+        if (activeTemplate && res.student) setPreviewStudentCard(res.student);
       }
       setModalOpen(false);
       await fetchStudents();
@@ -191,12 +219,27 @@ export function StudentsPage() {
     ? filterSelectedClass.divisions
     : [...new Set(classes.flatMap((c) => c.divisions || []))];
 
+  const getFieldDef = (key) => fieldSchema.find((f) => f.key === key);
+  const isCollected = (key) => {
+    const def = getFieldDef(key);
+    return def ? !def.archived && def.collected : true;
+  };
+  const isRequired = (key) => {
+    const def = getFieldDef(key);
+    return def ? !def.archived && def.collected && def.required : key !== 'academicYear';
+  };
+  const labelFor = (key, fallback) => getFieldDef(key)?.label || fallback;
+  const helpFor = (key) => getFieldDef(key)?.helpText || '';
+  const activeCustomFields = fieldSchema.filter(
+    (f) => !BUILT_IN_KEYS.has(f.key) && !f.archived && f.collected
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Student Management</h1>
-          <p className="text-sm text-zinc-600 mt-0.5">
+          <h1 className="text-2xl font-bold text-ink">Student Management</h1>
+          <p className="text-sm text-ink/75 mt-0.5">
             {pagination.total} student record(s) found
           </p>
         </div>
@@ -204,7 +247,7 @@ export function StudentsPage() {
           type="button"
           onClick={openAddModal}
           disabled={classes.length === 0}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-ink text-cream text-sm font-semibold hover:bg-ink disabled:opacity-50"
         >
           <Plus className="h-4 w-4" /> Add Student
         </button>
@@ -214,15 +257,15 @@ export function StudentsPage() {
       {success && <AlertBanner type="success" message={success} onClose={() => setSuccess('')} />}
 
       {/* Search & Filters */}
-      <div className="bg-white border border-zinc-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <div className="bg-cream border border-ink/20 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div className="lg:col-span-2 relative">
-          <Search className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-ink/50 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={filters.q}
             onChange={(e) => setFilters({ ...filters, q: e.target.value, page: 1 })}
             placeholder="Search name, admission no, mobile..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-ink/35 text-sm focus:outline-none focus:ring-2 focus:ring-ink"
           />
         </div>
 
@@ -231,7 +274,7 @@ export function StudentsPage() {
           onChange={(e) =>
             setFilters({ ...filters, classId: e.target.value, division: '', page: 1 })
           }
-          className="px-3 py-2 rounded-lg border border-zinc-300 text-sm bg-white"
+          className="px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
         >
           <option value="">All Classes</option>
           {classes.map((c) => (
@@ -244,7 +287,7 @@ export function StudentsPage() {
         <select
           value={filters.division}
           onChange={(e) => setFilters({ ...filters, division: e.target.value, page: 1 })}
-          className="px-3 py-2 rounded-lg border border-zinc-300 text-sm bg-white"
+          className="px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
         >
           <option value="">All Divisions</option>
           {allDivisions.map((d) => (
@@ -257,7 +300,7 @@ export function StudentsPage() {
         <select
           value={filters.cardStatus}
           onChange={(e) => setFilters({ ...filters, cardStatus: e.target.value, page: 1 })}
-          className="px-3 py-2 rounded-lg border border-zinc-300 text-sm bg-white"
+          className="px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
         >
           <option value="">All Card Statuses</option>
           <option value="READY">Ready to Print</option>
@@ -269,7 +312,7 @@ export function StudentsPage() {
           onChange={(e) =>
             setFilters({ ...filters, archived: e.target.value === 'archived', page: 1 })
           }
-          className="px-3 py-2 rounded-lg border border-zinc-300 text-sm bg-white"
+          className="px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
         >
           <option value="active">Active Students</option>
           <option value="archived">Archived Students</option>
@@ -277,7 +320,7 @@ export function StudentsPage() {
       </div>
 
       {/* Students Table */}
-      <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden">
+      <div className="bg-cream border border-ink/20 rounded-xl overflow-hidden">
         {loading ? (
           <LoadingState message="Loading student records..." />
         ) : students.length === 0 ? (
@@ -291,8 +334,8 @@ export function StudentsPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-zinc-200 text-sm">
-                <thead className="bg-stone-50 text-left text-xs font-semibold text-zinc-600 uppercase">
+              <table className="min-w-full divide-y divide-ink/20 text-sm">
+                <thead className="bg-cream text-left text-xs font-semibold text-ink/75 uppercase">
                   <tr>
                     <th className="px-4 py-3">Photo</th>
                     <th className="px-4 py-3">Student & Adm. No</th>
@@ -303,15 +346,15 @@ export function StudentsPage() {
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100">
+                <tbody className="divide-y divide-ink/15">
                   {students.map((s) => (
-                    <tr key={s._id} className="hover:bg-stone-50/70">
+                    <tr key={s._id} className="hover:bg-ink/5">
                       <td className="px-4 py-3">
                         <button
                           type="button"
                           onClick={() => setPhotoStudent(s)}
                           title="Open Passport Photo Studio"
-                          className="relative h-14 w-11 rounded-md overflow-hidden border border-zinc-300 bg-stone-100 flex items-center justify-center group"
+                          className="relative h-14 w-11 rounded-md overflow-hidden border border-ink/35 bg-ink/5 flex items-center justify-center group"
                         >
                           {s.displayPhotoUrl ? (
                             <img
@@ -320,36 +363,36 @@ export function StudentsPage() {
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <Camera className="h-4 w-4 text-zinc-400" />
+                            <Camera className="h-4 w-4 text-ink/50" />
                           )}
-                          <span className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] font-semibold transition-opacity">
+                          <span className="absolute inset-0 bg-ink/50 text-cream opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] font-semibold transition-opacity">
                             Photo
                           </span>
                         </button>
                       </td>
 
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-zinc-900">{s.fullName}</p>
-                        <p className="text-xs font-mono text-emerald-800">{s.admissionNumber}</p>
+                        <p className="font-semibold text-ink">{s.fullName}</p>
+                        <p className="text-xs font-mono text-ink">{s.admissionNumber}</p>
                       </td>
 
                       <td className="px-4 py-3">
-                        <p className="font-medium text-zinc-800">
+                        <p className="font-medium text-ink/90">
                           {s.className} - {s.division}
                         </p>
-                        <p className="text-xs text-zinc-500">
+                        <p className="text-xs text-ink/65">
                           Roll #{s.rollNumber} • {s.academicYear}
                         </p>
                       </td>
 
                       <td className="px-4 py-3 text-xs">
                         <p>{s.dateOfBirth}</p>
-                        <p className="font-semibold text-amber-800">Blood: {s.bloodGroup}</p>
+                        <p className="font-semibold text-ink">Blood: {s.bloodGroup}</p>
                       </td>
 
                       <td className="px-4 py-3 text-xs max-w-[200px]">
-                        <p className="font-medium text-zinc-800">{s.mobileNumber}</p>
-                        <p className="text-zinc-500 truncate" title={s.address}>
+                        <p className="font-medium text-ink/90">{s.mobileNumber}</p>
+                        <p className="text-ink/65 truncate" title={s.address}>
                           {s.address}
                         </p>
                       </td>
@@ -357,15 +400,15 @@ export function StudentsPage() {
                       <td className="px-4 py-3">
                         <div className="space-y-1">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${
+                            className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold border ${
                               s.cardStatus === 'READY'
-                                ? 'bg-emerald-50 text-emerald-800'
-                                : 'bg-amber-50 text-amber-800'
+                                ? 'bg-ink text-cream border-ink'
+                                : 'bg-cream text-ink border-ink/60'
                             }`}
                           >
                             {s.cardStatus}
                           </span>
-                          <p className="text-[11px] text-zinc-500">
+                          <p className="text-[11px] text-ink/65">
                             Photo: {s.photoStatus}
                           </p>
                         </div>
@@ -375,14 +418,14 @@ export function StudentsPage() {
                         <button
                           type="button"
                           onClick={() => setPhotoStudent(s)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold hover:bg-amber-100"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-ink/5 border border-ink/35 text-ink text-xs font-semibold hover:bg-ink/10"
                         >
                           <Camera className="h-3.5 w-3.5" /> Photo
                         </button>
                         <button
                           type="button"
                           onClick={() => openEditModal(s)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-zinc-200 text-xs font-medium hover:bg-zinc-50"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-ink/20 text-xs font-medium hover:bg-ink/5"
                         >
                           <Edit3 className="h-3.5 w-3.5" /> Edit
                         </button>
@@ -395,7 +438,7 @@ export function StudentsPage() {
                                 ? 'Download Front/Back PDF'
                                 : `Missing: ${s.missingRequirements?.join(', ')}`
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold hover:bg-emerald-100"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-ink/30 bg-ink/5 text-ink text-xs font-semibold hover:bg-ink/10"
                           >
                             <FileDown className="h-3.5 w-3.5" /> PDF
                           </button>
@@ -403,7 +446,7 @@ export function StudentsPage() {
                         <button
                           type="button"
                           onClick={() => handleArchiveToggle(s)}
-                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md border border-zinc-200 text-zinc-600 text-xs hover:bg-zinc-100"
+                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md border border-ink/20 text-ink/75 text-xs hover:bg-ink/10"
                           title={s.isArchived ? 'Restore student' : 'Archive student'}
                         >
                           {s.isArchived ? (
@@ -420,7 +463,7 @@ export function StudentsPage() {
             </div>
 
             {/* Pagination */}
-            <div className="px-4 py-3 border-t border-zinc-200 flex items-center justify-between text-xs text-zinc-600">
+            <div className="px-4 py-3 border-t border-ink/20 flex items-center justify-between text-xs text-ink/75">
               <span>
                 Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
               </span>
@@ -429,7 +472,7 @@ export function StudentsPage() {
                   type="button"
                   disabled={pagination.page <= 1}
                   onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-zinc-300 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-ink/35 disabled:opacity-40"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" /> Prev
                 </button>
@@ -437,7 +480,7 @@ export function StudentsPage() {
                   type="button"
                   disabled={pagination.page >= pagination.totalPages}
                   onClick={() => setFilters({ ...filters, page: filters.page + 1 })}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-zinc-300 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-ink/35 disabled:opacity-40"
                 >
                   Next <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -449,16 +492,16 @@ export function StudentsPage() {
 
       {/* Add / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-zinc-200 max-w-2xl w-full shadow-xl overflow-hidden my-auto">
-            <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between bg-emerald-50/50">
-              <h2 className="text-lg font-bold text-zinc-900">
+        <div className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-cream rounded-2xl border border-ink/20 max-w-2xl w-full shadow-xl overflow-hidden my-auto">
+            <div className="px-5 py-4 border-b border-ink/20 flex items-center justify-between bg-ink/5">
+              <h2 className="text-lg font-bold text-ink">
                 {editingStudent ? 'Edit Student Record' : 'Add New Student'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-200/60"
+                className="p-1.5 rounded-lg text-ink/65 hover:bg-ink/10"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -475,7 +518,7 @@ export function StudentsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-ink/80 mb-1">
                     Full Name *
                   </label>
                   <input
@@ -483,11 +526,11 @@ export function StudentsPage() {
                     required
                     value={form.fullName}
                     onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm"
+                    className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-ink/80 mb-1">
                     Admission Number *
                   </label>
                   <input
@@ -498,14 +541,14 @@ export function StudentsPage() {
                       setForm({ ...form, admissionNumber: e.target.value.toUpperCase() })
                     }
                     placeholder="HF-1021"
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm uppercase"
+                    className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm uppercase"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-ink/80 mb-1">
                     Class *
                   </label>
                   <select
@@ -520,7 +563,7 @@ export function StudentsPage() {
                         academicYear: cls?.academicYear || form.academicYear,
                       });
                     }}
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm bg-white"
+                    className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
                   >
                     {classes.map((c) => (
                       <option key={c._id} value={c._id}>
@@ -531,14 +574,14 @@ export function StudentsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-ink/80 mb-1">
                     Division *
                   </label>
                   <select
                     required
                     value={form.division}
                     onChange={(e) => setForm({ ...form, division: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm bg-white"
+                    className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
                   >
                     {(formSelectedClass?.divisions || ['A']).map((d) => (
                       <option key={d} value={d}>
@@ -549,7 +592,7 @@ export function StudentsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  <label className="block text-xs font-medium text-ink/80 mb-1">
                     Roll Number *
                   </label>
                   <input
@@ -557,83 +600,175 @@ export function StudentsPage() {
                     required
                     value={form.rollNumber}
                     onChange={(e) => setForm({ ...form, rollNumber: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm"
+                    className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
-                    Date of Birth *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={form.dateOfBirth}
-                    onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm"
-                  />
-                </div>
+                {isCollected('dateOfBirth') && (
+                  <div>
+                    <label className="block text-xs font-medium text-ink/80 mb-1">
+                      {labelFor('dateOfBirth', 'Date of Birth')} {isRequired('dateOfBirth') ? '*' : '(Optional)'}
+                    </label>
+                    <input
+                      type="date"
+                      required={isRequired('dateOfBirth')}
+                      value={form.dateOfBirth}
+                      onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
+                    />
+                    {isRequired('dateOfBirth') && (
+                      <p className="text-[10px] text-ink/65 mt-0.5">Required by your Principal</p>
+                    )}
+                    {helpFor('dateOfBirth') && (
+                      <p className="text-[10px] text-ink/60">{helpFor('dateOfBirth')}</p>
+                    )}
+                  </div>
+                )}
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
-                    Blood Group *
-                  </label>
-                  <select
-                    required
-                    value={form.bloodGroup}
-                    onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm bg-white"
-                  >
-                    {BLOOD_GROUPS.map((bg) => (
-                      <option key={bg} value={bg}>
-                        {bg}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {isCollected('bloodGroup') && (
+                  <div>
+                    <label className="block text-xs font-medium text-ink/80 mb-1">
+                      {labelFor('bloodGroup', 'Blood Group')} {isRequired('bloodGroup') ? '*' : '(Optional)'}
+                    </label>
+                    <select
+                      required={isRequired('bloodGroup')}
+                      value={form.bloodGroup}
+                      onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
+                    >
+                      <option value="">-- Select --</option>
+                      {BLOOD_GROUPS.map((bg) => (
+                        <option key={bg} value={bg}>
+                          {bg}
+                        </option>
+                      ))}
+                    </select>
+                    {isRequired('bloodGroup') && (
+                      <p className="text-[10px] text-ink/65 mt-0.5">Required by your Principal</p>
+                    )}
+                  </div>
+                )}
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">
-                    Mobile Number *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={form.mobileNumber}
-                    onChange={(e) => setForm({ ...form, mobileNumber: e.target.value })}
-                    placeholder="9876543210"
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm"
-                  />
-                </div>
+                {isCollected('mobileNumber') && (
+                  <div>
+                    <label className="block text-xs font-medium text-ink/80 mb-1">
+                      {labelFor('mobileNumber', 'Mobile Number')} {isRequired('mobileNumber') ? '*' : '(Optional)'}
+                    </label>
+                    <input
+                      type="tel"
+                      required={isRequired('mobileNumber')}
+                      value={form.mobileNumber}
+                      onChange={(e) => setForm({ ...form, mobileNumber: e.target.value })}
+                      placeholder="9876543210"
+                      className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
+                    />
+                    {isRequired('mobileNumber') && (
+                      <p className="text-[10px] text-ink/65 mt-0.5">Required by your Principal</p>
+                    )}
+                  </div>
+                )}
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
-                  Residential Address *
-                </label>
-                <textarea
-                  required
-                  rows={2}
-                  value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm"
-                />
-              </div>
+              {isCollected('address') && (
+                <div>
+                  <label className="block text-xs font-medium text-ink/80 mb-1">
+                    {labelFor('address', 'Residential Address')} {isRequired('address') ? '*' : '(Optional)'}
+                  </label>
+                  <textarea
+                    required={isRequired('address')}
+                    rows={2}
+                    value={form.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
+                  />
+                  {isRequired('address') && (
+                    <p className="text-[10px] text-ink/65 mt-0.5">Required by your Principal</p>
+                  )}
+                </div>
+              )}
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+              {activeCustomFields.length > 0 && (
+                <div className="pt-3 border-t border-ink/15 space-y-3">
+                  <p className="text-xs font-bold text-ink">School-Configured Additional Fields</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {activeCustomFields.map((cf) => {
+                      const val = form.customFields?.[cf.key] ?? '';
+                      const setVal = (next) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          customFields: { ...(prev.customFields || {}), [cf.key]: next },
+                        }));
+                      return (
+                        <div key={cf.key} className={cf.type === 'multiline' ? 'sm:col-span-2' : ''}>
+                          <label className="block text-xs font-medium text-ink/80 mb-1">
+                            {cf.label} {cf.required ? '*' : '(Optional)'}
+                          </label>
+                          {cf.type === 'select' ? (
+                            <select
+                              required={cf.required}
+                              value={val}
+                              onChange={(e) => setVal(e.target.value)}
+                              className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
+                            >
+                              <option value="">-- Select --</option>
+                              {(cf.options || []).map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          ) : cf.type === 'multiline' ? (
+                            <textarea
+                              rows={2}
+                              required={cf.required}
+                              value={val}
+                              onChange={(e) => setVal(e.target.value)}
+                              className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
+                            />
+                          ) : (
+                            <input
+                              type={
+                                cf.type === 'date'
+                                  ? 'date'
+                                  : cf.type === 'number'
+                                  ? 'number'
+                                  : cf.type === 'phone'
+                                  ? 'tel'
+                                  : 'text'
+                              }
+                              required={cf.required}
+                              value={val}
+                              onChange={(e) => setVal(e.target.value)}
+                              className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
+                            />
+                          )}
+                          {cf.required && (
+                            <p className="text-[10px] text-ink/65 mt-0.5">Required by your Principal</p>
+                          )}
+                          {cf.helpText && (
+                            <p className="text-[10px] text-ink/60">{cf.helpText}</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-ink/15">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-zinc-300 text-sm font-medium"
+                  className="px-4 py-2 rounded-lg border border-ink/35 text-sm font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingForm}
-                  className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60"
+                  className="px-5 py-2 rounded-lg bg-ink text-cream text-sm font-semibold hover:bg-ink disabled:opacity-60"
                 >
                   {savingForm
                     ? 'Saving...'
@@ -643,6 +778,94 @@ export function StudentsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Auto-Generated Card Preview Modal after Save (Zero Template Selection) */}
+      {previewStudentCard && activeTemplate && (
+        <div className="fixed inset-0 z-50 bg-ink/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-cream border-2 border-ink rounded-xl max-w-2xl w-full p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-ink/15 pb-3">
+              <div>
+                <h2 className="font-headline text-xl font-semibold text-ink">
+                  Card Preview Ready — {previewStudentCard.fullName}
+                </h2>
+                <p className="text-xs text-ink/70">
+                  Auto-bound to {activeTemplate.name} (v{activeTemplate.version || 1}) · Status: {previewStudentCard.cardStatus}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewStudentCard(null)}
+                aria-label="Close card preview"
+                className="p-1.5 rounded border border-ink/25 hover:bg-ink/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {previewStudentCard.missingRequirements?.length > 0 && (
+              <p className="text-xs text-ink border border-ink/40 bg-ink/5 rounded-lg px-3 py-2">
+                Missing before print: {previewStudentCard.missingRequirements.join(', ')}.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-center gap-6 py-3 bg-ink/[0.04] rounded-lg">
+              <div className="space-y-1.5 text-center">
+                <span className="text-[11px] font-semibold uppercase text-ink/65">Front</span>
+                <CardPreviewCanvas
+                  template={activeTemplate}
+                  side="front"
+                  student={previewStudentCard}
+                  school={school}
+                  pxPerMm={3.0}
+                  isPreview
+                />
+              </div>
+              {activeTemplate.hasUsableBackSide && (
+                <div className="space-y-1.5 text-center">
+                  <span className="text-[11px] font-semibold uppercase text-ink/65">Back</span>
+                  <CardPreviewCanvas
+                    template={activeTemplate}
+                    side="back"
+                    student={previewStudentCard}
+                    school={school}
+                    pxPerMm={3.0}
+                    isPreview
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-ink/15">
+              <button
+                type="button"
+                onClick={() => {
+                  const s = previewStudentCard;
+                  setPreviewStudentCard(null);
+                  setPhotoStudent(s);
+                }}
+                className="px-3.5 py-2 rounded-lg border border-ink text-xs font-semibold text-ink hover:bg-ink/5"
+              >
+                Upload / Edit Photo
+              </button>
+              <button
+                type="button"
+                disabled={previewStudentCard.cardStatus !== 'READY'}
+                onClick={() => handleSinglePdf(previewStudentCard)}
+                className="px-4 py-2 rounded-lg bg-ink text-cream text-xs font-semibold disabled:opacity-45"
+              >
+                Download PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewStudentCard(null)}
+                className="px-3.5 py-2 rounded-lg border border-ink/35 text-xs font-semibold text-ink"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}

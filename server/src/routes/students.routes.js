@@ -7,6 +7,7 @@ import {
   getStudentMissingRequirements,
 } from '../models/Student.js';
 import { ClassRoom } from '../models/ClassRoom.js';
+import { School } from '../models/School.js';
 import {
   authenticate,
   csrfProtect,
@@ -15,6 +16,13 @@ import {
   assertTeacherClassAccess,
   buildTeacherStudentFilter,
 } from '../middleware/auth.js';
+import {
+  resolveSchoolFieldSchema,
+  BUILT_IN_FIELD_KEYS,
+  RESERVED_KEYS,
+  validateSingleFieldValue,
+  readStudentCustomFieldsPlain,
+} from '../utils/studentFields.js';
 import { uploadRateLimiter } from '../middleware/rateLimit.js';
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import {
@@ -52,34 +60,99 @@ const studentPayloadSchema = z.object({
     .string()
     .min(2, 'Admission number is required')
     .max(40),
-  dateOfBirth: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth must be YYYY-MM-DD'),
-  bloodGroup: z.enum(BLOOD_GROUPS, {
-    errorMap: () => ({ message: 'Select a valid blood group' }),
-  }),
-  address: z.string().min(4, 'Address is required').max(300),
-  mobileNumber: z
-    .string()
-    .regex(/^[0-9+\-\s]{10,16}$/, 'Enter a valid 10-15 digit mobile number'),
+  dateOfBirth: z.string().max(40).optional().default(''),
+  bloodGroup: z.string().max(10).optional().default(''),
+  address: z.string().max(500).optional().default(''),
+  mobileNumber: z.string().max(25).optional().default(''),
   classId: z.string().min(1, 'Class is required'),
   division: z.string().min(1, 'Division is required').max(10),
   rollNumber: z.string().min(1, 'Roll number is required').max(20),
-  academicYear: z.string().min(4).max(20).optional(),
+  academicYear: z.string().max(20).optional().default(''),
+  customFields: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).optional().default({}),
 });
 
-async function serializeStudent(doc) {
+async function loadSchoolFieldSchema(schoolId) {
+  const school = await School.findById(schoolId).select('studentFieldSchema').lean();
+  return resolveSchoolFieldSchema(school);
+}
+
+function validateAndExtractStudentFields(data, fieldSchema, existingStudent = null) {
+  const errors = [];
+  const builtInUpdates = {
+    dateOfBirth: String(data.dateOfBirth ?? existingStudent?.dateOfBirth ?? '').trim(),
+    bloodGroup: String(data.bloodGroup ?? existingStudent?.bloodGroup ?? '').trim(),
+    address: String(data.address ?? existingStudent?.address ?? '').trim(),
+    mobileNumber: String(data.mobileNumber ?? existingStudent?.mobileNumber ?? '').trim(),
+    academicYear: String(data.academicYear ?? '').trim(),
+  };
+
+  // Preserve historic custom field values even if hidden/archived!
+  const customUpdates = existingStudent ? readStudentCustomFieldsPlain(existingStudent) : {};
+  const incomingCustom = data.customFields && typeof data.customFields === 'object' ? data.customFields : {};
+  const schemaByKey = new Map(fieldSchema.map((f) => [f.key, f]));
+
+  // Validate built-in configurable fields against active school schema
+  for (const fieldDef of fieldSchema) {
+    if (fieldDef.systemLocked) continue;
+
+    if (BUILT_IN_FIELD_KEYS.has(fieldDef.key)) {
+      if (fieldDef.archived || !fieldDef.collected) {
+        // Keep historic value untouched on edits; allow blank on creates
+        if (existingStudent) {
+          builtInUpdates[fieldDef.key] = existingStudent[fieldDef.key] || '';
+        }
+        continue;
+      }
+      const rawVal =
+        fieldDef.key === 'academicYear'
+          ? builtInUpdates.academicYear
+          : data[fieldDef.key];
+      const check = validateSingleFieldValue(fieldDef, rawVal);
+      if (check.error) errors.push(check.error);
+      else builtInUpdates[fieldDef.key] = check.value;
+    } else {
+      if (fieldDef.archived || !fieldDef.collected) continue;
+      const rawVal = Object.prototype.hasOwnProperty.call(incomingCustom, fieldDef.key)
+        ? incomingCustom[fieldDef.key]
+        : existingStudent
+        ? customUpdates[fieldDef.key]
+        : '';
+      const check = validateSingleFieldValue(fieldDef, rawVal);
+      if (check.error) errors.push(check.error);
+      else customUpdates[fieldDef.key] = check.value;
+    }
+  }
+
+  // Reject foreign / unknown custom field keys submitted from the browser
+  for (const k of Object.keys(incomingCustom)) {
+    if (RESERVED_KEYS.has(k) || (!schemaByKey.has(k) && !Object.prototype.hasOwnProperty.call(customUpdates, k))) {
+      errors.push(`Unknown student field "${k}" is not configured for your school.`);
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(400, errors[0], 'FIELD_VALIDATION_FAILED', { errors });
+  }
+
+  return { builtInUpdates, customUpdates };
+}
+
+async function serializeStudent(doc, fieldSchema) {
   const s = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+  const customFields = readStudentCustomFieldsPlain(s);
   const [originalPhotoUrl, processedPhotoUrl] = await Promise.all([
     resolveAccessibleFileUrl(s.originalPhotoRef, s.schoolId),
     resolveAccessibleFileUrl(s.processedPhotoRef, s.schoolId),
   ]);
+  const missingRequirements = getStudentMissingRequirements({ ...s, customFields }, fieldSchema);
   return {
     ...s,
+    customFields,
+    cardStatus: missingRequirements.length === 0 ? 'READY' : 'INCOMPLETE',
     originalPhotoUrl,
     processedPhotoUrl,
     displayPhotoUrl: processedPhotoUrl || originalPhotoUrl || null,
-    missingRequirements: getStudentMissingRequirements(s),
+    missingRequirements,
   };
 }
 
@@ -177,16 +250,17 @@ router.get(
         ? req.query.sort
         : 'default';
 
-    const [items, total] = await Promise.all([
+    const [items, total, fieldSchema] = await Promise.all([
       Student.find(filter)
         .sort(ALLOWED_STUDENT_SORTS[sortKey])
         .skip(skip)
         .limit(limit)
         .lean(),
       Student.countDocuments(filter),
+      loadSchoolFieldSchema(schoolId),
     ]);
 
-    const students = await Promise.all(items.map(serializeStudent));
+    const students = await Promise.all(items.map((item) => serializeStudent(item, fieldSchema)));
 
     res.json({
       students,
@@ -206,13 +280,16 @@ router.get(
   asyncHandler(async (req, res) => {
     assertValidObjectId(req.params.id, 'student id');
     const schoolId = resolveSchoolId(req);
-    const student = await Student.findOne({ _id: req.params.id, schoolId });
+    const [student, fieldSchema] = await Promise.all([
+      Student.findOne({ _id: req.params.id, schoolId }),
+      loadSchoolFieldSchema(schoolId),
+    ]);
     if (!student) {
       throw new AppError(404, 'Student not found', 'STUDENT_NOT_FOUND');
     }
     assertTeacherClassAccess(req.user, student.classId, student.className, student.division);
     res.json({
-      student: await serializeStudent(student),
+      student: await serializeStudent(student, fieldSchema),
       serverRemoveBgConfigured: Boolean(env.removeBgApiKey),
     });
   })
@@ -254,20 +331,30 @@ router.post(
       );
     }
 
-    const student = await Student.create({
+    const fieldSchema = await loadSchoolFieldSchema(schoolId);
+    const { builtInUpdates, customUpdates } = validateAndExtractStudentFields(
+      data,
+      fieldSchema,
+      null
+    );
+
+    const student = new Student({
       schoolId,
       fullName: data.fullName.trim(),
       admissionNumber,
-      dateOfBirth: data.dateOfBirth,
-      bloodGroup: data.bloodGroup,
-      address: data.address.trim(),
-      mobileNumber: data.mobileNumber.trim(),
+      dateOfBirth: builtInUpdates.dateOfBirth,
+      bloodGroup: builtInUpdates.bloodGroup,
+      address: builtInUpdates.address,
+      mobileNumber: builtInUpdates.mobileNumber,
       classId: classroom._id,
       className: classroom.name,
       division,
       rollNumber: data.rollNumber.trim(),
-      academicYear: (data.academicYear || classroom.academicYear).trim(),
+      academicYear: (builtInUpdates.academicYear || classroom.academicYear).trim(),
+      customFields: customUpdates,
     });
+    student.$locals = { fieldSchema };
+    await student.save();
 
     await recordAudit({
       schoolId,
@@ -278,7 +365,7 @@ router.post(
       summary: `Created student record (${student.admissionNumber})`,
     });
 
-    res.status(201).json({ student: await serializeStudent(student) });
+    res.status(201).json({ student: await serializeStudent(student, fieldSchema) });
   })
 );
 
@@ -332,17 +419,31 @@ router.put(
       }
     }
 
+    const fieldSchema = await loadSchoolFieldSchema(schoolId);
+    const { builtInUpdates, customUpdates } = validateAndExtractStudentFields(
+      data,
+      fieldSchema,
+      student
+    );
+
     student.fullName = data.fullName.trim();
     student.admissionNumber = admissionNumber;
-    student.dateOfBirth = data.dateOfBirth;
-    student.bloodGroup = data.bloodGroup;
-    student.address = data.address.trim();
-    student.mobileNumber = data.mobileNumber.trim();
+    student.dateOfBirth = builtInUpdates.dateOfBirth;
+    student.bloodGroup = builtInUpdates.bloodGroup;
+    student.address = builtInUpdates.address;
+    student.mobileNumber = builtInUpdates.mobileNumber;
     student.classId = classroom._id;
     student.className = classroom.name;
     student.division = division;
     student.rollNumber = data.rollNumber.trim();
-    student.academicYear = (data.academicYear || classroom.academicYear).trim();
+    student.academicYear = (
+      builtInUpdates.academicYear ||
+      student.academicYear ||
+      classroom.academicYear
+    ).trim();
+    student.customFields = customUpdates;
+    student.markModified('customFields');
+    student.$locals = { fieldSchema };
 
     await student.save();
 
@@ -355,7 +456,7 @@ router.put(
       summary: `Updated student record (${student.admissionNumber})`,
     });
 
-    res.json({ student: await serializeStudent(student) });
+    res.json({ student: await serializeStudent(student, fieldSchema) });
   })
 );
 
@@ -367,7 +468,10 @@ router.patch(
     const schema = z.object({ archived: z.boolean() });
     const { archived } = schema.parse(req.body);
 
-    const student = await Student.findOne({ _id: req.params.id, schoolId });
+    const [student, fieldSchema] = await Promise.all([
+      Student.findOne({ _id: req.params.id, schoolId }),
+      loadSchoolFieldSchema(schoolId),
+    ]);
     if (!student) {
       throw new AppError(404, 'Student not found', 'STUDENT_NOT_FOUND');
     }
@@ -376,6 +480,7 @@ router.patch(
 
     student.isArchived = archived;
     student.archivedAt = archived ? new Date() : null;
+    student.$locals = { fieldSchema };
     await student.save();
 
     await recordAudit({
@@ -387,7 +492,7 @@ router.patch(
       summary: `${archived ? 'Archived' : 'Restored'} student ${student.admissionNumber}`,
     });
 
-    res.json({ student: await serializeStudent(student) });
+    res.json({ student: await serializeStudent(student, fieldSchema) });
   })
 );
 
@@ -537,6 +642,8 @@ router.post(
       student.photoProcessingError = null;
     }
 
+    const fieldSchema = await loadSchoolFieldSchema(schoolId);
+    student.$locals = { fieldSchema };
     await student.save();
 
     await recordAudit({
@@ -548,7 +655,7 @@ router.post(
       summary: `Uploaded photo for ${student.admissionNumber} (status: ${student.photoStatus})`,
     });
 
-    res.json({ student: await serializeStudent(student) });
+    res.json({ student: await serializeStudent(student, fieldSchema) });
   })
 );
 
@@ -600,6 +707,8 @@ router.post(
       student.processedPhotoRef = newProcRef;
       student.photoStatus = 'PROCESSED';
       student.photoProcessingError = null;
+      const fieldSchema = await loadSchoolFieldSchema(schoolId);
+      student.$locals = { fieldSchema };
       await student.save();
 
       await recordAudit({
@@ -611,7 +720,7 @@ router.post(
         summary: `Processed background removal for ${student.admissionNumber}`,
       });
 
-      res.json({ student: await serializeStudent(student) });
+      res.json({ student: await serializeStudent(student, fieldSchema) });
     } catch (err) {
       student.photoStatus = 'FAILED';
       student.photoProcessingError = err.message;
@@ -644,6 +753,8 @@ router.post(
     }
     student.photoStatus = 'UPLOADED';
     student.photoProcessingError = null;
+    const fieldSchema = await loadSchoolFieldSchema(schoolId);
+    student.$locals = { fieldSchema };
     await student.save();
 
     await recordAudit({
@@ -655,7 +766,7 @@ router.post(
       summary: `Reverted processed photo to original for ${student.admissionNumber}`,
     });
 
-    res.json({ student: await serializeStudent(student) });
+    res.json({ student: await serializeStudent(student, fieldSchema) });
   })
 );
 

@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
+import {
+  BLOOD_GROUPS,
+  getMissingRequirementsForSchema,
+} from '../utils/studentFields.js';
 
-export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+export { BLOOD_GROUPS };
 
 const studentSchema = new mongoose.Schema(
   {
@@ -23,27 +27,33 @@ const studentSchema = new mongoose.Schema(
       uppercase: true,
       maxlength: 40,
     },
+    // Built-in configurable fields allow blank values when the Principal makes them optional
+    // or stops collecting them; active school field schema enforces required/type rules on write.
     dateOfBirth: {
       type: String,
-      required: [true, 'Date of birth is required'],
       trim: true,
+      default: '',
     },
     bloodGroup: {
       type: String,
-      required: [true, 'Blood group is required'],
-      enum: BLOOD_GROUPS,
+      trim: true,
+      default: '',
+      validate: {
+        validator: (v) => !v || BLOOD_GROUPS.includes(v),
+        message: 'Invalid blood group',
+      },
     },
     address: {
       type: String,
-      required: [true, 'Address is required'],
       trim: true,
-      maxlength: 300,
+      maxlength: 500,
+      default: '',
     },
     mobileNumber: {
       type: String,
-      required: [true, 'Mobile number is required'],
       trim: true,
       maxlength: 20,
+      default: '',
     },
     classId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -74,6 +84,11 @@ const studentSchema = new mongoose.Schema(
       required: true,
       trim: true,
       default: '2026-27',
+    },
+    customFields: {
+      type: Map,
+      of: String,
+      default: {},
     },
     originalPhotoRef: { type: String, default: null },
     processedPhotoRef: { type: String, default: null },
@@ -110,28 +125,15 @@ studentSchema.index({ schoolId: 1, admissionNumber: 1 }, { unique: true });
 studentSchema.index({ schoolId: 1, classId: 1, division: 1, academicYear: 1, isArchived: 1 });
 studentSchema.index({ schoolId: 1, fullName: 'text', admissionNumber: 'text' });
 
-export function getStudentMissingRequirements(student) {
-  const missing = [];
-  if (!student.fullName?.trim()) missing.push('Full name');
-  if (!student.admissionNumber?.trim()) missing.push('Admission number');
-  if (!student.dateOfBirth?.trim()) missing.push('Date of birth');
-  if (!student.bloodGroup || !BLOOD_GROUPS.includes(student.bloodGroup)) {
-    missing.push('Blood group');
-  }
-  if (!student.address?.trim()) missing.push('Address');
-  if (!student.mobileNumber?.trim()) missing.push('Mobile number');
-  if (!student.className?.trim()) missing.push('Class');
-  if (!student.division?.trim()) missing.push('Division');
-  if (!student.rollNumber?.trim()) missing.push('Roll number');
-  if (!student.processedPhotoRef && !student.originalPhotoRef) {
-    missing.push('Student photo');
-  }
-  return missing;
+export function getStudentMissingRequirements(student, fieldSchema) {
+  return getMissingRequirementsForSchema(student, fieldSchema);
 }
 
 studentSchema.pre('validate', function updateCardStatus(next) {
-  const missing = getStudentMissingRequirements(this);
-  this.cardStatus = missing.length === 0 ? 'READY' : 'INCOMPLETE';
+  if (!this.$locals?.skipDefaultCardStatus) {
+    const missing = getStudentMissingRequirements(this, this.$locals?.fieldSchema);
+    this.cardStatus = missing.length === 0 ? 'READY' : 'INCOMPLETE';
+  }
   next();
 });
 

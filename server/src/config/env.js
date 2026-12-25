@@ -83,6 +83,16 @@ export const env = {
     endpoint: (process.env.R2_ENDPOINT || '').trim(),
   },
   removeBgApiKey: (process.env.REMOVE_BG_API_KEY || '').trim(),
+  geminiApiKey: (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim(),
+  geminiModel: (process.env.GEMINI_MODEL || 'gemini-helium').trim(),
+  geminiFastModel: (process.env.GEMINI_FAST_MODEL || 'gemini-3.5-flash-lite').trim(),
+  geminiThinkingLevel: (process.env.GEMINI_THINKING_LEVEL || '').trim(),
+  localAiWorkerUrl: (process.env.LOCAL_AI_WORKER_URL || 'http://127.0.0.1:8090')
+    .trim()
+    .replace(/\/+$/, ''),
+  localAiWorkerToken: (process.env.LOCAL_AI_WORKER_TOKEN || '').trim(),
+  pdfUnicodeFontPath: (process.env.PDF_UNICODE_FONT_PATH || '').trim(),
+  pdfUnicodeFontBoldPath: (process.env.PDF_UNICODE_FONT_BOLD_PATH || '').trim(),
   smtp: {
     host: (process.env.SMTP_HOST || '').trim(),
     port: Number(process.env.SMTP_PORT || 587),

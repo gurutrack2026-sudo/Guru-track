@@ -4,14 +4,14 @@ export function PrivacyPolicyPage() {
   return (
     <LegalLayout
       title="Privacy Policy (Draft)"
-      subtitle="Draft privacy notice describing how the current Identicard application handles school, staff, and student personal data. Review with qualified legal counsel and replace all bracketed placeholders before production deployment."
+      subtitle="Draft privacy notice describing how the current GuruTrack application handles school, staff, and student personal data. Review with qualified legal counsel and replace all bracketed placeholders before production deployment."
     >
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">1. Overview &amp; Regulatory Context</h2>
+        <h2 className="text-lg font-bold text-ink">1. Overview &amp; Regulatory Context</h2>
         <p>
-          Identicard is a student ID-card management web application operated by{' '}
+          GuruTrack is a student ID-card management web application operated by{' '}
           <strong>[LEGAL ENTITY NAME]</strong>, located at{' '}
-          <strong>[REGISTERED ADDRESS]</strong>. Because schools use Identicard to process
+          <strong>[REGISTERED ADDRESS]</strong>. Because schools use GuruTrack to process
           information about students (many of whom are children under 18 years of age), access
           is restricted to authorized, invited staff accounts.
         </p>
@@ -27,7 +27,7 @@ export function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">2. Personal Data Collected &amp; Purposes</h2>
+        <h2 className="text-lg font-bold text-ink">2. Personal Data Collected &amp; Purposes</h2>
         <p>The current implementation collects and stores only the categories below:</p>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
@@ -65,7 +65,7 @@ export function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">3. Children&apos;s Personal Data</h2>
+        <h2 className="text-lg font-bold text-ink">3. Children&apos;s Personal Data</h2>
         <p>
           Under Section 9 of the DPDP Act, 2023, processing personal data of individuals under
           18 requires verifiable consent of a parent or lawful guardian, and tracking,
@@ -75,7 +75,7 @@ export function PrivacyPolicyPage() {
           measures).
         </p>
         <p>
-          Identicard does <strong>not</strong> run advertising, analytics, behavioral
+          GuruTrack does <strong>not</strong> run advertising, analytics, behavioral
           tracking, or profiling on students or staff. An automated parent-consent capture
           workflow is <strong>planned</strong> and not yet built into this application; schools
           must obtain and maintain any required parental/guardian consents offline or through
@@ -84,36 +84,36 @@ export function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">4. Who Can Access Student Information</h2>
-        <div className="overflow-x-auto border border-zinc-200 rounded-xl">
-          <table className="min-w-full divide-y divide-zinc-200 text-xs sm:text-sm">
-            <thead className="bg-stone-50 text-left font-semibold text-zinc-800">
+        <h2 className="text-lg font-bold text-ink">4. Who Can Access Student Information</h2>
+        <div className="overflow-x-auto border border-ink/20 rounded-xl">
+          <table className="min-w-full divide-y divide-ink/20 text-xs sm:text-sm">
+            <thead className="bg-cream text-left font-semibold text-ink/90">
               <tr>
                 <th className="px-4 py-2.5">Role</th>
                 <th className="px-4 py-2.5">Scope of Access</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-ink/15">
               <tr>
-                <td className="px-4 py-2.5 font-semibold text-zinc-900">Platform Super Admin</td>
+                <td className="px-4 py-2.5 font-semibold text-ink">Platform Super Admin</td>
                 <td className="px-4 py-2.5">
                   Platform-level school creation, status management, Principal authorization/invites, and platform audit logs. Does not use student-record APIs for other schools without a valid school context.
                 </td>
               </tr>
               <tr>
-                <td className="px-4 py-2.5 font-semibold text-zinc-900">Principal</td>
+                <td className="px-4 py-2.5 font-semibold text-ink">Principal</td>
                 <td className="px-4 py-2.5">
                   Own school only: student records, photos, classes, templates, PDFs, staff management, school settings, ZIP backup export, and school-scoped audit logs.
                 </td>
               </tr>
               <tr>
-                <td className="px-4 py-2.5 font-semibold text-zinc-900">Clerk</td>
+                <td className="px-4 py-2.5 font-semibold text-ink">Clerk</td>
                 <td className="px-4 py-2.5">
                   Own school only: student records, photos, bulk import, classes, card templates, preview, and PDF export. No access to staff management, ZIP backups, or audit logs.
                 </td>
               </tr>
               <tr>
-                <td className="px-4 py-2.5 font-semibold text-zinc-900">Class Teacher</td>
+                <td className="px-4 py-2.5 font-semibold text-ink">Class Teacher</td>
                 <td className="px-4 py-2.5">
                   Own school and assigned class(es)/division(s) only: student records, photos, bulk import, preview, and PDF export for assigned classes.
                 </td>
@@ -124,7 +124,7 @@ export function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">5. Storage, Retention, Export, Correction &amp; Deletion</h2>
+        <h2 className="text-lg font-bold text-ink">5. Storage, Retention, Export, Correction &amp; Deletion</h2>
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
             <strong>Storage:</strong> Structured records reside in MongoDB (local or MongoDB
@@ -155,7 +155,7 @@ export function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">6. Hosting &amp; Service Providers</h2>
+        <h2 className="text-lg font-bold text-ink">6. Hosting &amp; Service Providers</h2>
         <p>
           Final verified production providers and regions must be inserted here before launch:{' '}
           <strong>[HOSTING AND SUBPROCESSORS]</strong>.
@@ -176,7 +176,7 @@ export function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">7. Security Safeguards &amp; Incident Reporting</h2>
+        <h2 className="text-lg font-bold text-ink">7. Security Safeguards &amp; Incident Reporting</h2>
         <p>
           The application implements technical controls including Argon2id password hashing,
           HttpOnly session cookies with idle/absolute expiration and revocation, CSRF checks,
@@ -194,7 +194,7 @@ export function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">8. School &amp; Service-Provider Responsibilities</h2>
+        <h2 className="text-lg font-bold text-ink">8. School &amp; Service-Provider Responsibilities</h2>
         <p>
           Participating schools and <strong>[LEGAL ENTITY NAME]</strong> must confirm their
           exact legal classifications (such as Data Fiduciary and Data Processor roles) and
@@ -209,7 +209,7 @@ export function PrivacyPolicyPage() {
             retention and deletion decisions.
           </li>
           <li>
-            <strong>Identicard Operator</strong> maintains the application infrastructure,
+            <strong>GuruTrack Operator</strong> maintains the application infrastructure,
             configures hosting, secrets, backups, and security updates, and supports schools
             with access, export, and verified erasure requests.
           </li>
@@ -217,7 +217,7 @@ export function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-zinc-900">9. Contact, Grievances &amp; Policy Updates</h2>
+        <h2 className="text-lg font-bold text-ink">9. Contact, Grievances &amp; Policy Updates</h2>
         <p>
           For privacy questions, access/correction/erasure requests, or complaints, contact:
         </p>

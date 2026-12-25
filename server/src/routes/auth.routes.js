@@ -68,12 +68,21 @@ async function formatUserSession(user, sessionMeta = {}) {
   let school = null;
   if (user.schoolId) {
     const s = await School.findById(user.schoolId)
-      .select('name code address phone email website principalName currentAcademicYear logoFileRef status activeTemplateId')
+      .select(
+        'name code address phone email website principalName currentAcademicYear logoFileRef signatureFileRef stampFileRef status activeTemplateId activeTemplateVersion cardRenderVersion'
+      )
       .lean();
     if (s) {
+      const [logoUrl, signatureUrl, stampUrl] = await Promise.all([
+        resolveAccessibleFileUrl(s.logoFileRef, s._id),
+        resolveAccessibleFileUrl(s.signatureFileRef, s._id),
+        resolveAccessibleFileUrl(s.stampFileRef, s._id),
+      ]);
       school = {
         ...s,
-        logoUrl: await resolveAccessibleFileUrl(s.logoFileRef, s._id),
+        logoUrl,
+        signatureUrl,
+        stampUrl,
       };
     }
   }

@@ -21,3 +21,13 @@ build/
 Thumbs.db
 tmp/
 .local-mongo-data/
+
+# Local self-hosted AI worker weights & venv (never commit model weights)
+ai-worker/.models/
+ai-worker/.venv/
+**/__pycache__/
+
+# Local archives & nested repo folders (never push to GitHub)
+Guru-track/
+id zip.zip
+*.zip

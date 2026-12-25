@@ -155,8 +155,8 @@ export function BulkImportPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Bulk Student Import</h1>
-          <p className="text-sm text-zinc-600 mt-0.5">
+          <h1 className="text-2xl font-bold text-ink">Bulk Student Import</h1>
+          <p className="text-sm text-ink/75 mt-0.5">
             Upload `.xlsx` or `.csv` student data paired with a `.zip` archive of photos named by Admission Number (e.g. `HF-2001.jpg`).
           </p>
         </div>
@@ -164,14 +164,14 @@ export function BulkImportPage() {
           <button
             type="button"
             onClick={() => downloadSample('xlsx')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 text-xs font-semibold hover:bg-emerald-100"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-ink/40 bg-ink/5 text-ink text-xs font-semibold hover:bg-ink/10"
           >
             <Download className="h-3.5 w-3.5" /> Sample .xlsx Template
           </button>
           <button
             type="button"
             onClick={() => downloadSample('csv')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-zinc-300 bg-white text-zinc-700 text-xs font-semibold hover:bg-stone-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-ink/35 bg-cream text-ink/80 text-xs font-semibold hover:bg-cream"
           >
             <Download className="h-3.5 w-3.5" /> Sample .csv
           </button>
@@ -190,10 +190,10 @@ export function BulkImportPage() {
             key={s.num}
             className={`px-3 py-1.5 rounded-full border ${
               step === s.num
-                ? 'bg-emerald-600 text-white border-emerald-600'
+                ? 'bg-ink text-cream border-ink'
                 : step > s.num
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : 'bg-white text-zinc-500 border-zinc-200'
+                ? 'bg-ink/10 text-ink border-ink/40'
+                : 'bg-cream text-ink/60 border-ink/25'
             }`}
           >
             {s.label}
@@ -207,15 +207,15 @@ export function BulkImportPage() {
       {step === 1 && (
         <form
           onSubmit={handleInspect}
-          className="bg-white border border-zinc-200 rounded-2xl p-6 space-y-5"
+          className="bg-cream border border-ink/20 rounded-2xl p-6 space-y-5"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <label className="border-2 border-dashed border-zinc-300 hover:border-emerald-500 rounded-xl p-6 flex flex-col items-center text-center cursor-pointer transition-colors">
-              <FileSpreadsheet className="h-8 w-8 text-emerald-600 mb-2" />
-              <p className="text-sm font-bold text-zinc-900">
+            <label className="border-2 border-dashed border-ink/35 hover:border-ink rounded-xl p-6 flex flex-col items-center text-center cursor-pointer transition-colors">
+              <FileSpreadsheet className="h-8 w-8 text-ink mb-2" />
+              <p className="text-sm font-bold text-ink">
                 Student Spreadsheet (.xlsx or .csv) *
               </p>
-              <p className="text-xs text-zinc-500 mt-1">
+              <p className="text-xs text-ink/65 mt-1">
                 {spreadsheetFile ? spreadsheetFile.name : 'Click to select .xlsx or .csv file'}
               </p>
               <input
@@ -226,12 +226,12 @@ export function BulkImportPage() {
               />
             </label>
 
-            <label className="border-2 border-dashed border-zinc-300 hover:border-amber-500 rounded-xl p-6 flex flex-col items-center text-center cursor-pointer transition-colors">
-              <FolderArchive className="h-8 w-8 text-amber-600 mb-2" />
-              <p className="text-sm font-bold text-zinc-900">
+            <label className="border-2 border-dashed border-ink/35 hover:border-ink rounded-xl p-6 flex flex-col items-center text-center cursor-pointer transition-colors">
+              <FolderArchive className="h-8 w-8 text-ink mb-2" />
+              <p className="text-sm font-bold text-ink">
                 Student Photos Archive (.zip) *
               </p>
-              <p className="text-xs text-zinc-500 mt-1">
+              <p className="text-xs text-ink/65 mt-1">
                 {zipFile
                   ? zipFile.name
                   : 'JPG, JPEG, or PNG files named by Admission Number (e.g. HF-2001.jpg)'}
@@ -249,7 +249,7 @@ export function BulkImportPage() {
             <button
               type="submit"
               disabled={!spreadsheetFile || loading}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ink text-cream text-sm font-semibold hover:bg-ink disabled:opacity-50"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -264,37 +264,44 @@ export function BulkImportPage() {
 
       {/* Step 2: Column Mapping */}
       {step === 2 && inspectData && (
-        <div className="bg-white border border-zinc-200 rounded-2xl p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+        <div className="bg-cream border border-ink/20 rounded-2xl p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/15 pb-3">
             <div>
-              <h2 className="text-base font-bold text-zinc-900">
+              <h2 className="text-base font-bold text-ink">
                 Map Spreadsheet Columns ({inspectData.totalRows} rows detected)
               </h2>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-ink/65">
                 ZIP Archive: {inspectData.zipSummary?.validPhotoCount || 0} valid image(s) detected
               </p>
             </div>
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="text-xs font-medium text-zinc-600 hover:underline"
+              className="text-xs font-medium text-ink/75 hover:underline"
             >
               ← Change Files
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {Object.entries(FIELD_LABELS).map(([fieldKey, label]) => (
-              <div key={fieldKey}>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {label}
+            {(inspectData.fieldDefinitions && inspectData.fieldDefinitions.length > 0
+              ? inspectData.fieldDefinitions
+              : Object.entries(FIELD_LABELS).map(([key, label]) => ({
+                  key,
+                  label: label.replace(/\s*\*\s*$/, ''),
+                  required: label.includes('*'),
+                }))
+            ).map((def) => (
+              <div key={def.key}>
+                <label className="block text-xs font-semibold text-ink/80 mb-1">
+                  {def.label} {def.required ? '*' : '(Optional)'}
                 </label>
                 <select
-                  value={mapping[fieldKey] || ''}
+                  value={mapping[def.key] || ''}
                   onChange={(e) =>
-                    setMapping({ ...mapping, [fieldKey]: e.target.value })
+                    setMapping({ ...mapping, [def.key]: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-zinc-300 text-sm bg-white"
+                  className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
                 >
                   <option value="">-- Not Mapped --</option>
                   {inspectData.headers.map((h) => (
@@ -303,6 +310,12 @@ export function BulkImportPage() {
                     </option>
                   ))}
                 </select>
+                {def.required && !['fullName', 'admissionNumber', 'className', 'division', 'rollNumber'].includes(def.key) && (
+                  <p className="text-[10px] text-ink/65 mt-0.5">Required by your Principal</p>
+                )}
+                {def.helpText && (
+                  <p className="text-[10px] text-ink/60">{def.helpText}</p>
+                )}
               </div>
             ))}
           </div>
@@ -312,7 +325,7 @@ export function BulkImportPage() {
               type="button"
               onClick={handleValidate}
               disabled={loading}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ink text-cream text-sm font-semibold hover:bg-ink disabled:opacity-50"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -329,37 +342,37 @@ export function BulkImportPage() {
       {step === 3 && validationResult && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <div className="bg-white border border-zinc-200 rounded-xl p-3">
-              <p className="text-[11px] text-zinc-500">Total Rows</p>
+            <div className="bg-cream border border-ink/20 rounded-xl p-3">
+              <p className="text-[11px] text-ink/65">Total Rows</p>
               <p className="text-xl font-bold">{validationResult.summary.totalRows}</p>
             </div>
-            <div className="bg-white border border-zinc-200 rounded-xl p-3">
-              <p className="text-[11px] text-zinc-500">Valid Rows</p>
-              <p className="text-xl font-bold text-emerald-700">
+            <div className="bg-cream border border-ink/20 rounded-xl p-3">
+              <p className="text-[11px] text-ink/65">Valid Rows</p>
+              <p className="text-xl font-bold text-ink">
                 {validationResult.summary.validRows}
               </p>
             </div>
-            <div className="bg-white border border-zinc-200 rounded-xl p-3">
-              <p className="text-[11px] text-zinc-500">Invalid Rows</p>
-              <p className="text-xl font-bold text-red-600">
+            <div className="bg-cream border border-ink/20 rounded-xl p-3">
+              <p className="text-[11px] text-ink/65">Invalid Rows</p>
+              <p className="text-xl font-bold text-ink">
                 {validationResult.summary.invalidRows}
               </p>
             </div>
-            <div className="bg-white border border-zinc-200 rounded-xl p-3">
-              <p className="text-[11px] text-zinc-500">Duplicates</p>
-              <p className="text-xl font-bold text-amber-600">
+            <div className="bg-cream border border-ink/20 rounded-xl p-3">
+              <p className="text-[11px] text-ink/65">Duplicates</p>
+              <p className="text-xl font-bold text-ink">
                 {validationResult.summary.duplicateCount}
               </p>
             </div>
-            <div className="bg-white border border-zinc-200 rounded-xl p-3">
-              <p className="text-[11px] text-zinc-500">Missing Photos</p>
-              <p className="text-xl font-bold text-red-600">
+            <div className="bg-cream border border-ink/20 rounded-xl p-3">
+              <p className="text-[11px] text-ink/65">Missing Photos</p>
+              <p className="text-xl font-bold text-ink">
                 {validationResult.summary.missingPhotoCount}
               </p>
             </div>
-            <div className="bg-white border border-zinc-200 rounded-xl p-3">
-              <p className="text-[11px] text-zinc-500">Extra ZIP Photos</p>
-              <p className="text-xl font-bold text-amber-700">
+            <div className="bg-cream border border-ink/20 rounded-xl p-3">
+              <p className="text-[11px] text-ink/65">Extra ZIP Photos</p>
+              <p className="text-xl font-bold text-ink">
                 {validationResult.summary.extraUnmatchedPhotosCount}
               </p>
             </div>
@@ -386,14 +399,14 @@ export function BulkImportPage() {
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="px-3.5 py-2 rounded-lg border border-zinc-300 bg-white text-xs font-semibold hover:bg-stone-50"
+                className="px-3.5 py-2 rounded-lg border border-ink/35 bg-cream text-xs font-semibold hover:bg-cream"
               >
                 ← Back to Mapping
               </button>
               <button
                 type="button"
                 onClick={resetAll}
-                className="px-3.5 py-2 rounded-lg border border-zinc-300 bg-white text-xs font-semibold hover:bg-stone-50"
+                className="px-3.5 py-2 rounded-lg border border-ink/35 bg-cream text-xs font-semibold hover:bg-cream"
               >
                 Re-upload Corrected Files
               </button>
@@ -401,7 +414,7 @@ export function BulkImportPage() {
                 <button
                   type="button"
                   onClick={downloadErrorReport}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-ink/5 border border-ink/45 text-ink text-xs font-semibold hover:bg-ink/10"
                 >
                   <Download className="h-3.5 w-3.5" /> Download Error Report (.csv)
                 </button>
@@ -412,7 +425,7 @@ export function BulkImportPage() {
               type="button"
               disabled={!validationResult.summary.canCommit || loading}
               onClick={handleCommit}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-40"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ink text-cream text-sm font-semibold hover:bg-ink disabled:opacity-40"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -423,10 +436,10 @@ export function BulkImportPage() {
             </button>
           </div>
 
-          <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden">
+          <div className="bg-cream border border-ink/20 rounded-xl overflow-hidden">
             <div className="overflow-x-auto max-h-[460px]">
-              <table className="min-w-full divide-y divide-zinc-200 text-xs">
-                <thead className="bg-stone-50 sticky top-0 text-left font-semibold text-zinc-600 uppercase">
+              <table className="min-w-full divide-y divide-ink/20 text-xs">
+                <thead className="bg-cream sticky top-0 text-left font-semibold text-ink/75 uppercase">
                   <tr>
                     <th className="px-3 py-2.5">Row</th>
                     <th className="px-3 py-2.5">Adm No</th>
@@ -437,11 +450,11 @@ export function BulkImportPage() {
                     <th className="px-3 py-2.5">Status / Issues</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100">
+                <tbody className="divide-y divide-ink/15">
                   {validationResult.previewRows.map((row) => (
                     <tr
                       key={row.rowNumber}
-                      className={row.valid ? 'bg-white' : 'bg-red-50/40'}
+                      className={row.valid ? 'bg-cream' : 'bg-ink/5'}
                     >
                       <td className="px-3 py-2 font-mono">{row.rowNumber}</td>
                       <td className="px-3 py-2 font-mono font-semibold">
@@ -456,20 +469,20 @@ export function BulkImportPage() {
                       </td>
                       <td className="px-3 py-2">
                         {row.photoMatched ? (
-                          <span className="text-emerald-700 font-semibold">
+                          <span className="text-ink font-semibold">
                             {row.photoFilename}
                           </span>
                         ) : (
-                          <span className="text-red-600 font-semibold">Missing</span>
+                          <span className="text-ink font-semibold">Missing</span>
                         )}
                       </td>
                       <td className="px-3 py-2">
                         {row.valid ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                          <span className="inline-flex items-center gap-1 text-ink font-semibold">
                             <CheckCircle2 className="h-3.5 w-3.5" /> Valid
                           </span>
                         ) : (
-                          <ul className="space-y-0.5 text-red-700">
+                          <ul className="space-y-0.5 text-ink">
                             {row.errors.map((errMsg, idx) => (
                               <li key={idx} className="flex items-start gap-1">
                                 <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -490,14 +503,14 @@ export function BulkImportPage() {
 
       {/* Step 4: Summary */}
       {step === 4 && commitResult && (
-        <div className="bg-white border border-emerald-200 rounded-2xl p-8 text-center space-y-4">
-          <div className="mx-auto h-12 w-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+        <div className="bg-cream border border-ink/30 rounded-2xl p-8 text-center space-y-4">
+          <div className="mx-auto h-12 w-12 rounded-full bg-ink/10 text-ink flex items-center justify-center">
             <CheckCircle2 className="h-6 w-6" />
           </div>
-          <h2 className="text-xl font-bold text-zinc-900">Import Completed Successfully</h2>
-          <p className="text-sm text-zinc-600 max-w-md mx-auto">
+          <h2 className="text-xl font-bold text-ink">Import Completed Successfully</h2>
+          <p className="text-sm text-ink/75 max-w-md mx-auto">
             {commitResult.message} (Batch ID:{' '}
-            <code className="text-xs bg-stone-100 px-1.5 py-0.5 rounded">
+            <code className="text-xs bg-ink/5 px-1.5 py-0.5 rounded">
               {commitResult.importBatchId}
             </code>
             )
@@ -505,7 +518,7 @@ export function BulkImportPage() {
           <button
             type="button"
             onClick={resetAll}
-            className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700"
+            className="px-5 py-2.5 rounded-xl bg-ink text-cream text-sm font-semibold hover:bg-ink"
           >
             Start Another Import
           </button>

@@ -28,6 +28,11 @@ import {
   validateAndNormalizeImage,
   generateSafeStorageKey,
 } from '../utils/fileValidation.js';
+import {
+  resolveSchoolFieldSchema,
+  BUILT_IN_FIELD_KEYS,
+  validateSingleFieldValue,
+} from '../utils/studentFields.js';
 
 const router = express.Router();
 
@@ -36,9 +41,9 @@ const importUpload = multer({
   limits: { fileSize: 30 * 1024 * 1024, files: 2 },
 });
 
-const MAX_ZIP_ENTRIES = 1000;
+const MAX_ZIP_ENTRIES = 2500;
 const MAX_ZIP_ENTRY_BYTES = 8 * 1024 * 1024;
-const MAX_ZIP_TOTAL_BYTES = 120 * 1024 * 1024;
+const MAX_ZIP_TOTAL_BYTES = 250 * 1024 * 1024;
 
 router.use(authenticate, requireRoles('PRINCIPAL', 'CLERK', 'TEACHER'), csrfProtect);
 
@@ -194,16 +199,51 @@ async function parseSpreadsheet(file) {
   return { headers: cleanHeaders, rows };
 }
 
-function suggestColumnMapping(headers) {
+function getImportFieldSpecs(fieldSchema) {
+  const specs = [];
+  const addedKeys = new Set();
+
+  // Essential system identity columns
+  specs.push(
+    { key: 'fullName', label: 'Full Name', required: true, type: 'text', builtIn: true },
+    { key: 'admissionNumber', label: 'Admission Number', required: true, type: 'text', builtIn: true },
+    { key: 'className', label: 'Class', required: true, type: 'text', builtIn: true },
+    { key: 'division', label: 'Division', required: true, type: 'text', builtIn: true },
+    { key: 'rollNumber', label: 'Roll Number', required: true, type: 'text', builtIn: true }
+  );
+  ['fullName', 'admissionNumber', 'className', 'division', 'rollNumber', 'classDivision'].forEach((k) =>
+    addedKeys.add(k)
+  );
+
+  for (const f of fieldSchema) {
+    if (addedKeys.has(f.key) || f.archived || !f.collected) continue;
+    specs.push({
+      key: f.key,
+      label: f.label,
+      helpText: f.helpText || '',
+      required: Boolean(f.required),
+      type: f.type,
+      options: f.options || [],
+      builtIn: BUILT_IN_FIELD_KEYS.has(f.key),
+    });
+    addedKeys.add(f.key);
+  }
+  return specs;
+}
+
+function suggestColumnMapping(headers, fieldSpecs) {
   const mapping = {};
-  const allTargets = [...REQUIRED_FIELDS, ...OPTIONAL_FIELDS];
-  for (const field of allTargets) {
-    const aliases = FIELD_ALIASES[field] || [field.toLowerCase()];
+  for (const spec of fieldSpecs) {
+    const aliases = [
+      ...(FIELD_ALIASES[spec.key] || []),
+      spec.key.toLowerCase(),
+      spec.label.toLowerCase(),
+    ];
     const matched = headers.find((h) => {
       const norm = h.toLowerCase().replace(/[^a-z0-9]/g, '');
       return aliases.some((a) => a.replace(/[^a-z0-9]/g, '') === norm);
     });
-    mapping[field] = matched || '';
+    mapping[spec.key] = matched || '';
   }
   return mapping;
 }
@@ -327,6 +367,9 @@ async function runValidation({
     ClassRoom.find({ schoolId, isActive: true }).lean(),
   ]);
 
+  const fieldSchema = resolveSchoolFieldSchema(school);
+  const fieldSpecs = getImportFieldSpecs(fieldSchema);
+
   const { photoMap, unsupportedFiles, duplicatePhotos } = extractZipPhotos(zipFile);
 
   const classByName = new Map();
@@ -348,37 +391,51 @@ async function runValidation({
 
   for (const { rowNumber, data } of rows) {
     const mapped = {};
-    for (const field of [...REQUIRED_FIELDS, ...OPTIONAL_FIELDS]) {
-      const sourceCol = mapping[field];
-      mapped[field] = sourceCol ? String(data[sourceCol] ?? '').trim() : '';
+    const customFields = {};
+    for (const spec of fieldSpecs) {
+      const sourceCol = mapping[spec.key];
+      const rawVal = sourceCol ? String(data[sourceCol] ?? '').trim() : '';
+      mapped[spec.key] = rawVal;
     }
 
-    mapped.admissionNumber = mapped.admissionNumber.toUpperCase();
-    mapped.bloodGroup = mapped.bloodGroup.toUpperCase();
-    mapped.division = mapped.division.toUpperCase();
-    mapped.dateOfBirth = normalizeDateString(mapped.dateOfBirth);
+    mapped.admissionNumber = (mapped.admissionNumber || '').toUpperCase();
+    if (mapped.bloodGroup !== undefined) {
+      mapped.bloodGroup = mapped.bloodGroup.toUpperCase();
+    }
+    mapped.division = (mapped.division || '').toUpperCase();
+    if (mapped.dateOfBirth) {
+      mapped.dateOfBirth = normalizeDateString(mapped.dateOfBirth);
+    }
     mapped.academicYear = mapped.academicYear || school?.currentAcademicYear || '2026-27';
 
     const rowErrors = [];
 
-    for (const reqField of REQUIRED_FIELDS) {
-      if (!mapped[reqField]) {
-        rowErrors.push(`Missing required field: ${reqField}`);
+    // Validate essential identity fields + school-configured built-in & custom fields
+    for (const spec of fieldSpecs) {
+      if (['fullName', 'admissionNumber', 'className', 'division', 'rollNumber'].includes(spec.key)) {
+        if (!mapped[spec.key]) {
+          rowErrors.push(`Missing required field: ${spec.label}`);
+        }
+        continue;
       }
-    }
 
-    if (mapped.dateOfBirth && !/^\d{4}-\d{2}-\d{2}$/.test(mapped.dateOfBirth)) {
-      rowErrors.push(`Invalid date of birth "${mapped.dateOfBirth}" (use YYYY-MM-DD)`);
-    }
+      if (spec.key === 'dateOfBirth' && mapped.dateOfBirth) {
+        mapped.dateOfBirth = normalizeDateString(mapped.dateOfBirth);
+      } else if (spec.type === 'date' && mapped[spec.key]) {
+        mapped[spec.key] = normalizeDateString(mapped[spec.key]);
+      }
 
-    if (mapped.bloodGroup && !BLOOD_GROUPS.includes(mapped.bloodGroup)) {
-      rowErrors.push(
-        `Invalid blood group "${mapped.bloodGroup}" (allowed: ${BLOOD_GROUPS.join(', ')})`
+      const check = validateSingleFieldValue(
+        { ...spec, collected: true, archived: false },
+        mapped[spec.key]
       );
-    }
-
-    if (mapped.mobileNumber && !/^[0-9+\-\s]{10,16}$/.test(mapped.mobileNumber)) {
-      rowErrors.push(`Invalid mobile number "${mapped.mobileNumber}"`);
+      if (check.error) {
+        rowErrors.push(check.error);
+      } else if (!spec.builtIn) {
+        customFields[spec.key] = check.value;
+      } else {
+        mapped[spec.key] = check.value;
+      }
     }
 
     const cls = mapped.className
@@ -441,6 +498,7 @@ async function runValidation({
     previewRows.push({
       rowNumber,
       mapped,
+      customFields,
       classId: cls ? String(cls._id) : null,
       photoMatched: Boolean(matchedPhoto),
       photoFilename: matchedPhoto?.filename || null,
@@ -492,6 +550,8 @@ async function runValidation({
     previewRows,
     errorReport,
     photoMap,
+    fieldSchema,
+    fieldSpecs,
   };
 }
 
@@ -501,58 +561,33 @@ router.get(
     const schoolId = resolveSchoolId(req);
     const school = await School.findById(schoolId).lean();
     const year = school?.currentAcademicYear || '2026-27';
+    const fieldSchema = resolveSchoolFieldSchema(school);
+    const fieldSpecs = getImportFieldSpecs(fieldSchema);
 
-    const headers = [
-      'Full Name',
-      'Admission Number',
-      'Date of Birth',
-      'Blood Group',
-      'Address',
-      'Mobile Number',
-      'Class',
-      'Division',
-      'Roll Number',
-      'Academic Year',
-    ];
+    const sampleValueByKey = {
+      fullName: ['Aarav Rajesh Sharma', 'Ananya Vikram Patil', 'Rohan Deepak Deshmukh'],
+      admissionNumber: ['HF-2001', 'HF-2002', 'HF-2003'],
+      dateOfBirth: ['2017-05-14', '2016-09-22', '2015-01-30'],
+      bloodGroup: ['O+', 'A+', 'B+'],
+      address: ['12 Shanti Nagar, Bharadi', '45 Main Road, Bharadi', '78 Vidya Colony, Bharadi'],
+      mobileNumber: ['9876543210', '9876543211', '9876543212'],
+      className: ['Standard 3', 'Standard 4', 'Standard 5'],
+      division: ['A', 'A', 'A'],
+      rollNumber: ['01', '02', '03'],
+      academicYear: [year, year, year],
+    };
 
-    const sampleRows = [
-      [
-        'Aarav Rajesh Sharma',
-        'HF-2001',
-        '2017-05-14',
-        'O+',
-        '12 Shanti Nagar, Bharadi',
-        '9876543210',
-        'Standard 3',
-        'A',
-        '01',
-        year,
-      ],
-      [
-        'Ananya Vikram Patil',
-        'HF-2002',
-        '2016-09-22',
-        'A+',
-        '45 Main Road, Bharadi',
-        '9876543211',
-        'Standard 4',
-        'A',
-        '02',
-        year,
-      ],
-      [
-        'Rohan Deepak Deshmukh',
-        'HF-2003',
-        '2015-01-30',
-        'B+',
-        '78 Vidya Colony, Bharadi',
-        '9876543212',
-        'Standard 5',
-        'A',
-        '03',
-        year,
-      ],
-    ];
+    const headers = fieldSpecs.map((s) => s.label);
+    const sampleRows = [0, 1, 2].map((rowIdx) =>
+      fieldSpecs.map((spec) => {
+        if (sampleValueByKey[spec.key]) return sampleValueByKey[spec.key][rowIdx];
+        if (spec.type === 'select' && spec.options?.length) return spec.options[0];
+        if (spec.type === 'date') return '2016-01-15';
+        if (spec.type === 'number') return String(rowIdx + 1);
+        if (spec.type === 'phone') return '9876500001';
+        return spec.required ? `Sample ${spec.label}` : '';
+      })
+    );
 
     if (req.query.format === 'csv') {
       const csvLines = [
@@ -605,8 +640,15 @@ router.post(
       throw new AppError(400, 'Please upload a .xlsx or .csv student data file.', 'FILE_REQUIRED');
     }
 
-    const { headers, rows } = await parseSpreadsheet(spreadsheetFile);
-    const suggestedMapping = suggestColumnMapping(headers);
+    const schoolId = resolveSchoolId(req);
+    const [parsed, school] = await Promise.all([
+      parseSpreadsheet(spreadsheetFile),
+      School.findById(schoolId).select('studentFieldSchema').lean(),
+    ]);
+    const { headers, rows } = parsed;
+    const fieldSchema = resolveSchoolFieldSchema(school);
+    const fieldSpecs = getImportFieldSpecs(fieldSchema);
+    const suggestedMapping = suggestColumnMapping(headers, fieldSpecs);
     const zipInfo = extractZipPhotos(zipFile);
 
     res.json({
@@ -615,8 +657,9 @@ router.post(
       headers,
       sampleRows: rows.slice(0, 5),
       suggestedMapping,
-      requiredFields: REQUIRED_FIELDS,
-      optionalFields: OPTIONAL_FIELDS,
+      fieldDefinitions: fieldSpecs,
+      requiredFields: fieldSpecs.filter((s) => s.required).map((s) => s.key),
+      optionalFields: fieldSpecs.filter((s) => !s.required).map((s) => s.key),
       zipSummary: {
         uploaded: Boolean(zipFile),
         validPhotoCount: zipInfo.photoMap.size,
@@ -769,19 +812,20 @@ router.post(
         },
       });
 
-      const student = await Student.create({
+      const student = new Student({
         schoolId,
         fullName: m.fullName,
         admissionNumber: m.admissionNumber,
-        dateOfBirth: m.dateOfBirth,
-        bloodGroup: m.bloodGroup,
-        address: m.address,
-        mobileNumber: m.mobileNumber,
+        dateOfBirth: m.dateOfBirth || '',
+        bloodGroup: m.bloodGroup || '',
+        address: m.address || '',
+        mobileNumber: m.mobileNumber || '',
         classId: row.classId,
         className: m.className,
         division: m.division,
         rollNumber: m.rollNumber,
         academicYear: m.academicYear,
+        customFields: row.customFields || {},
         originalPhotoRef: photoRef,
         processedPhotoRef: null,
         photoStatus: 'UPLOADED',
@@ -793,6 +837,8 @@ router.post(
         },
         importBatchId,
       });
+      student.$locals = { fieldSchema: result.fieldSchema };
+      await student.save();
       createdStudents.push(student);
     }
 

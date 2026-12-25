@@ -15,10 +15,10 @@ import {
   LogOut,
   Menu,
   X,
-  IdCard,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { SchoolLogoBadge } from './SchoolLogoBadge';
+import { GuruTrackLogo } from './GuruTrackLogo';
 
 const ROLE_LABELS = {
   SUPER_ADMIN: 'Super Admin',
@@ -44,6 +44,8 @@ export function Layout() {
     navItems.push({ to: '/import', label: 'Bulk Import', icon: Upload });
     if (user.role === 'PRINCIPAL' || user.role === 'CLERK') {
       navItems.push({ to: '/classes', label: 'Classes & Divisions', icon: Layers });
+    }
+    if (user.role === 'PRINCIPAL') {
       navItems.push({ to: '/templates', label: 'Card Designer', icon: Palette });
     }
     navItems.push({ to: '/print', label: 'Preview & PDFs', icon: Printer });
@@ -68,24 +70,22 @@ export function Layout() {
       : null;
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white border-r border-zinc-200">
-      <div className="px-4 py-4 border-b border-zinc-200 flex items-center justify-between gap-2">
-        <Link to="/" className="flex items-center gap-2.5 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
-          <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-            <IdCard className="h-5 w-5" aria-hidden="true" />
-          </div>
+    <div className="flex flex-col h-full bg-cream border-r border-ink/20">
+      <div className="px-4 py-4 border-b border-ink/20 flex items-center justify-between gap-2">
+        <Link to="/" className="flex items-center gap-2.5 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
+          <GuruTrackLogo size={32} />
           <div className="min-w-0">
-            <p className="text-base font-bold tracking-tight text-zinc-900">
-              Identicard
+            <p className="font-headline text-base font-semibold tracking-tight text-ink">
+              GuruTrack
             </p>
-            <p className="text-[11px] font-medium text-amber-700">
+            <p className="text-[11px] font-medium text-ink/70">
               Student ID Management
             </p>
           </div>
         </Link>
         <button
           type="button"
-          className="lg:hidden p-1.5 rounded-md text-zinc-500 hover:bg-zinc-100"
+          className="lg:hidden p-1.5 rounded-md text-ink/70 hover:bg-ink/10"
           onClick={() => setMobileOpen(false)}
           aria-label="Close menu"
         >
@@ -94,13 +94,13 @@ export function Layout() {
       </div>
 
       {school && (
-        <div className="px-4 py-3 bg-emerald-50/60 border-b border-emerald-100 flex items-center gap-3">
+        <div className="px-4 py-3 bg-ink/5 border-b border-ink/15 flex items-center gap-3">
           <SchoolLogoBadge school={school} size="sm" />
           <div className="min-w-0">
-            <p className="text-xs font-bold text-emerald-950 truncate" title={school.name}>
+            <p className="text-xs font-bold text-ink truncate" title={school.name}>
               {school.name}
             </p>
-            <p className="text-[11px] text-emerald-700">
+            <p className="text-[11px] text-ink/70">
               Session {school.currentAcademicYear}
             </p>
           </div>
@@ -117,10 +117,10 @@ export function Layout() {
               end={item.end}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
                   isActive
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-zinc-700 hover:bg-emerald-50 hover:text-emerald-900'
+                    ? 'bg-ink text-cream'
+                    : 'text-ink/80 hover:bg-ink/10 hover:text-ink'
                 }`
               }
             >
@@ -131,19 +131,19 @@ export function Layout() {
         })}
       </nav>
 
-      <div className="p-3 border-t border-zinc-200 bg-stone-50 space-y-2">
+      <div className="p-3 border-t border-ink/20 bg-cream space-y-2">
         <div className="px-2 py-1.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-zinc-900 truncate">
+            <p className="text-sm font-semibold text-ink truncate">
               {user.fullName}
             </p>
-            <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">
+            <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border border-ink/40 bg-ink/5 text-ink shrink-0">
               {ROLE_LABELS[user.role] || user.role}
             </span>
           </div>
-          <p className="text-xs text-zinc-500 truncate">{user.email}</p>
+          <p className="text-xs text-ink/65 truncate">{user.email}</p>
           {teacherScope && (
-            <p className="text-[11px] text-emerald-700 font-medium mt-1 truncate">
+            <p className="text-[11px] text-ink font-medium mt-1 truncate">
               Assigned: {teacherScope}
             </p>
           )}
@@ -151,21 +151,21 @@ export function Layout() {
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-zinc-700 bg-white border border-zinc-200 hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-ink bg-cream border border-ink/40 hover:bg-ink hover:text-cream hover:border-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           Sign Out
         </button>
-        <div className="flex items-center justify-center gap-2 text-[11px] text-zinc-500 pt-1">
-          <Link to="/privacy" className="hover:text-emerald-700 hover:underline">
+        <div className="flex items-center justify-center gap-2 text-[11px] text-ink/65 pt-1">
+          <Link to="/privacy" className="hover:text-ink hover:underline">
             Privacy
           </Link>
           <span aria-hidden="true">·</span>
-          <Link to="/terms" className="hover:text-emerald-700 hover:underline">
+          <Link to="/terms" className="hover:text-ink hover:underline">
             Terms
           </Link>
           <span aria-hidden="true">·</span>
-          <Link to="/cookies" className="hover:text-emerald-700 hover:underline">
+          <Link to="/cookies" className="hover:text-ink hover:underline">
             Cookies
           </Link>
         </div>
@@ -174,7 +174,7 @@ export function Layout() {
   );
 
   return (
-    <div className="min-h-screen flex bg-stone-50">
+    <div className="min-h-screen flex bg-cream text-ink">
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
@@ -182,7 +182,7 @@ export function Layout() {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/40"
+            className="fixed inset-0 bg-ink/50"
             onClick={() => setMobileOpen(false)}
           />
           <div className="relative w-72 max-w-[85vw] h-full z-10">
@@ -192,21 +192,21 @@ export function Layout() {
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="lg:hidden sticky top-0 z-30 bg-white border-b border-zinc-200 px-4 py-3 flex items-center justify-between gap-3">
+        <header className="lg:hidden sticky top-0 z-30 bg-cream border-b border-ink/20 px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="p-2 -ml-2 rounded-lg text-zinc-700 hover:bg-zinc-100"
+              className="p-2 -ml-2 rounded-lg text-ink hover:bg-ink/10"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-zinc-900 truncate">
-                {school?.name || 'Identicard'}
+              <p className="text-sm font-bold text-ink truncate">
+                {school?.name || 'GuruTrack'}
               </p>
-              <p className="text-[11px] text-emerald-700 font-medium">
+              <p className="text-[11px] text-ink/70 font-medium">
                 {ROLE_LABELS[user.role]}
               </p>
             </div>

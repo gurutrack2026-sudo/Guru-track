@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { IdCard, KeyRound, Mail, ArrowLeft, Loader2 } from 'lucide-react';
+import { KeyRound, Mail, ArrowLeft, Loader2 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { AlertBanner } from '../components/StatusFeedback';
+import { GuruTrackLogo } from '../components/GuruTrackLogo';
 
 export function ForgotResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -70,24 +71,24 @@ export function ForgotResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-cream flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="mx-auto h-12 w-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
-          <IdCard className="h-7 w-7" />
+        <div className="mx-auto flex justify-center">
+          <GuruTrackLogo size={44} />
         </div>
-        <h1 className="mt-4 text-2xl font-bold text-zinc-900">
+        <h1 className="mt-4 text-2xl font-bold text-ink">
           {isResetMode ? 'Set New Password' : 'Reset Password'}
         </h1>
-        <p className="mt-1 text-sm text-zinc-600">Identicard Account Recovery</p>
+        <p className="mt-1 text-sm text-ink/75">GuruTrack Account Recovery</p>
       </div>
 
       <div className="mt-7 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-6 shadow-sm border border-zinc-200 rounded-2xl sm:px-8 space-y-5">
+        <div className="bg-cream py-8 px-6 shadow-sm border border-ink/20 rounded-2xl sm:px-8 space-y-5">
           {error && <AlertBanner type="error" message={error} onClose={() => setError('')} />}
           {success && <AlertBanner type="success" message={success} />}
 
           {demoResetInfo && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-xs text-amber-950 space-y-2">
+            <div className="bg-ink/5 border border-ink/35 rounded-lg p-4 text-xs text-ink space-y-2">
               <p className="font-semibold">Demo-Only Password Reset Link</p>
               <p>
                 SMTP email is not configured on this server. Click below to open the
@@ -96,7 +97,7 @@ export function ForgotResetPasswordPage() {
               <Link
                 to={demoResetInfo.path}
                 onClick={() => setToken(demoResetInfo.token)}
-                className="inline-block font-semibold text-emerald-700 underline break-all"
+                className="inline-block font-semibold text-ink underline break-all"
               >
                 Continue to Reset Password
               </Link>
@@ -106,25 +107,25 @@ export function ForgotResetPasswordPage() {
           {!isResetMode ? (
             <form onSubmit={handleRequestReset} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-800 mb-1.5">
+                <label className="block text-sm font-medium text-ink/90 mb-1.5">
                   Registered Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Mail className="h-4 w-4 text-ink/50 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@school.org"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-ink/35 text-sm focus:outline-none focus:ring-2 focus:ring-ink"
                   />
                 </div>
               </div>
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-ink text-cream text-sm font-semibold hover:bg-ink disabled:opacity-60"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 Request Password Reset
@@ -133,23 +134,23 @@ export function ForgotResetPasswordPage() {
           ) : (
             <form onSubmit={handleCompleteReset} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-800 mb-1.5">
+                <label className="block text-sm font-medium text-ink/90 mb-1.5">
                   New Password (min 8 characters)
                 </label>
                 <div className="relative">
-                  <KeyRound className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <KeyRound className="h-4 w-4 text-ink/50 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="password"
                     required
                     minLength={8}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-ink/35 text-sm focus:outline-none focus:ring-2 focus:ring-ink"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-zinc-800 mb-1.5">
+                <label className="block text-sm font-medium text-ink/90 mb-1.5">
                   Confirm New Password
                 </label>
                 <input
@@ -158,13 +159,13 @@ export function ForgotResetPasswordPage() {
                   minLength={8}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-lg border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2.5 rounded-lg border border-ink/35 text-sm focus:outline-none focus:ring-2 focus:ring-ink"
                 />
               </div>
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-ink text-cream text-sm font-semibold hover:bg-ink disabled:opacity-60"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 Update Password
@@ -172,10 +173,10 @@ export function ForgotResetPasswordPage() {
             </form>
           )}
 
-          <div className="pt-2 border-t border-zinc-100">
+          <div className="pt-2 border-t border-ink/15">
             <Link
               to="/login"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-emerald-700"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink/75 hover:text-ink"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Back to Sign In
             </Link>

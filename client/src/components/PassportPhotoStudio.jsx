@@ -247,7 +247,7 @@ export function PassportPhotoStudio({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, CROP_W, CROP_H);
-    ctx.fillStyle = '#F4F4F5';
+    ctx.fillStyle = '#EAE4D4';
     ctx.fillRect(0, 0, CROP_W, CROP_H);
 
     if (!loadedImage) return;
@@ -486,23 +486,23 @@ export function PassportPhotoStudio({
   const handlePointerUp = () => setDragging(false);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-4xl w-full overflow-hidden my-auto">
-        <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between bg-emerald-50/50">
+    <div className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+      <div className="bg-cream rounded-2xl shadow-xl border border-ink max-w-4xl w-full overflow-hidden my-auto">
+        <div className="px-5 py-4 border-b border-ink/20 flex items-center justify-between bg-ink/5">
           <div>
-            <h2 className="text-lg font-bold text-zinc-900">
+            <h2 className="text-lg font-bold text-ink">
               Passport Photo Studio — {student.fullName}
             </h2>
-            <p className="text-xs text-zinc-600">
+            <p className="text-xs text-ink/70">
               Admission No: <span className="font-semibold">{student.admissionNumber}</span> •
               Passport proportion 35 × 45 mm • Status:{' '}
-              <span className="font-semibold text-emerald-800">{student.photoStatus}</span>
+              <span className="font-semibold text-ink">{student.photoStatus}</span>
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-zinc-500 hover:bg-zinc-200/60"
+            className="p-2 rounded-lg text-ink/70 hover:bg-ink/10"
             aria-label="Close photo studio"
           >
             <X className="h-5 w-5" />
@@ -520,14 +520,14 @@ export function PassportPhotoStudio({
             <button
               type="button"
               onClick={cameraActive ? stopCamera : startCamera}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-ink text-cream hover:opacity-90"
             >
               <Camera className="h-4 w-4" />
               {cameraActive ? 'Stop Camera' : 'Use Camera'}
             </button>
 
-            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-white border border-zinc-300 text-zinc-800 hover:bg-stone-50 cursor-pointer">
-              <Upload className="h-4 w-4 text-emerald-700" />
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-cream border border-ink/40 text-ink hover:bg-ink/5 cursor-pointer">
+              <Upload className="h-4 w-4 text-ink" />
               Upload Photo File
               <input
                 type="file"
@@ -542,7 +542,7 @@ export function PassportPhotoStudio({
                 type="button"
                 disabled={saving}
                 onClick={handleRevertToOriginal}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-amber-50 border border-amber-300 text-amber-900 hover:bg-amber-100"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-cream border border-ink text-ink hover:bg-ink/10"
               >
                 <RotateCcw className="h-4 w-4" />
                 Revert to Original
@@ -551,18 +551,18 @@ export function PassportPhotoStudio({
           </div>
 
           {cameraActive && (
-            <div className="bg-zinc-900 rounded-xl p-4 flex flex-col items-center gap-3">
+            <div className="bg-ink rounded-xl p-4 flex flex-col items-center gap-3">
               <video
                 ref={videoRef}
                 autoPlay
                 playsInline
                 muted
-                className="w-64 h-80 object-cover rounded-lg border-2 border-emerald-400"
+                className="w-64 h-80 object-cover rounded-lg border-2 border-cream/60"
               />
               <button
                 type="button"
                 onClick={captureFromCamera}
-                className="px-5 py-2.5 rounded-lg bg-amber-500 text-white font-semibold text-sm hover:bg-amber-600"
+                className="px-5 py-2.5 rounded-lg bg-cream text-ink font-semibold text-sm hover:opacity-90"
               >
                 Capture Snapshot
               </button>
@@ -572,9 +572,9 @@ export function PassportPhotoStudio({
           {/* Main Workspace: Passport Cropper + White BG Result */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             {/* Left: Interactive 35x45 Cropper */}
-            <div className="bg-stone-50 border border-zinc-200 rounded-xl p-4 flex flex-col items-center">
+            <div className="bg-ink/5 border border-ink/20 rounded-xl p-4 flex flex-col items-center">
               <div className="flex items-center justify-between w-full mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                <span className="text-xs font-semibold uppercase tracking-wide text-ink/75">
                   1. Passport Crop (35 × 45 mm)
                 </span>
                 <button
@@ -583,14 +583,14 @@ export function PassportPhotoStudio({
                     setZoom(1);
                     setOffset({ x: 0, y: 0 });
                   }}
-                  className="text-xs text-emerald-700 hover:underline flex items-center gap-1"
+                  className="text-xs text-ink hover:underline flex items-center gap-1"
                 >
                   <RefreshCw className="h-3 w-3" /> Reset Crop
                 </button>
               </div>
 
               <div
-                className="relative rounded-lg overflow-hidden border-2 border-emerald-600 select-none touch-none bg-zinc-100"
+                className="relative rounded-lg overflow-hidden border-2 border-ink select-none touch-none bg-cream"
                 style={{ width: CROP_W, height: CROP_H, cursor: loadedImage ? 'grab' : 'default' }}
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
@@ -610,14 +610,14 @@ export function PassportPhotoStudio({
                     y1={CROP_H * 0.43}
                     x2={CROP_W - 14}
                     y2={CROP_H * 0.43}
-                    stroke="#D97706"
+                    stroke="#091315"
                     strokeWidth="1.5"
                     strokeDasharray="6 4"
                   />
                   <text
                     x="18"
                     y={CROP_H * 0.43 - 5}
-                    fill="#B45309"
+                    fill="#091315"
                     fontSize="10"
                     fontWeight="bold"
                   >
@@ -630,15 +630,15 @@ export function PassportPhotoStudio({
                     rx="72"
                     ry="96"
                     fill="none"
-                    stroke={alignment.status === 'centered' ? '#059669' : '#D97706'}
+                    stroke="#091315"
                     strokeWidth="2"
-                    strokeDasharray="6 4"
+                    strokeDasharray={alignment.status === 'centered' ? undefined : '6 4'}
                   />
                 </svg>
 
                 {!loadedImage && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-zinc-500">
-                    <Upload className="h-7 w-7 mb-2 text-zinc-400" />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-ink/65">
+                    <Upload className="h-7 w-7 mb-2 text-ink/50" />
                     <p className="text-xs font-medium">
                       Capture with camera or upload a student portrait
                     </p>
@@ -650,23 +650,23 @@ export function PassportPhotoStudio({
               <div
                 className={`mt-3 w-full px-3 py-2 rounded-lg text-xs font-medium flex items-center gap-2 ${
                   alignment.status === 'centered'
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    ? 'bg-ink text-cream border border-ink'
                     : alignment.status === 'adjust'
-                    ? 'bg-amber-50 text-amber-900 border border-amber-200'
-                    : 'bg-zinc-100 text-zinc-600'
+                    ? 'bg-cream text-ink border-2 border-ink'
+                    : 'bg-ink/5 text-ink/75 border border-ink/20'
                 }`}
               >
                 {alignment.status === 'centered' ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-cream shrink-0" />
                 ) : (
-                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                  <AlertTriangle className="h-4 w-4 text-ink shrink-0" />
                 )}
                 <span>{alignment.label}</span>
               </div>
 
               {/* Zoom Controls */}
               <div className="mt-3 w-full flex items-center gap-2">
-                <ZoomOut className="h-4 w-4 text-zinc-500" />
+                <ZoomOut className="h-4 w-4 text-ink/65" />
                 <input
                   type="range"
                   min="1"
@@ -675,32 +675,32 @@ export function PassportPhotoStudio({
                   value={zoom}
                   disabled={!loadedImage}
                   onChange={(e) => setZoom(Number(e.target.value))}
-                  className="flex-1 accent-emerald-600"
+                  className="flex-1 accent-ink"
                 />
-                <ZoomIn className="h-4 w-4 text-zinc-500" />
-                <span className="text-xs font-mono text-zinc-600 w-10 text-right">
+                <ZoomIn className="h-4 w-4 text-ink/65" />
+                <span className="text-xs font-mono text-ink/75 w-10 text-right">
                   {zoom.toFixed(1)}×
                 </span>
               </div>
             </div>
 
             {/* Right: Processed White-Background Preview */}
-            <div className="bg-stone-50 border border-zinc-200 rounded-xl p-4 flex flex-col items-center">
+            <div className="bg-ink/5 border border-ink/20 rounded-xl p-4 flex flex-col items-center">
               <div className="flex items-center justify-between w-full mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-zinc-600">
+                <span className="text-xs font-semibold uppercase tracking-wide text-ink/75">
                   2. White-Background Portrait
                 </span>
-                <span className="text-[11px] text-zinc-500">Original preserved separately</span>
+                <span className="text-[11px] text-ink/65">Original preserved separately</span>
               </div>
 
               <div
-                className="rounded-lg border border-zinc-300 bg-white flex items-center justify-center overflow-hidden"
+                className="rounded-lg border border-ink/30 bg-white flex items-center justify-center overflow-hidden"
                 style={{ width: CROP_W, height: CROP_H }}
               >
                 {processingBg ? (
                   <div className="p-6 text-center">
-                    <Loader2 className="h-8 w-8 animate-spin text-emerald-600 mx-auto mb-3" />
-                    <p className="text-xs font-medium text-zinc-700">{processingStage}</p>
+                    <Loader2 className="h-8 w-8 animate-spin text-ink mx-auto mb-3" />
+                    <p className="text-xs font-medium text-ink/80">{processingStage}</p>
                   </div>
                 ) : processedPreviewUrl ? (
                   <img
@@ -709,7 +709,7 @@ export function PassportPhotoStudio({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="p-6 text-center text-zinc-400">
+                  <div className="p-6 text-center text-ink/55">
                     <Wand2 className="h-7 w-7 mx-auto mb-2" />
                     <p className="text-xs">
                       Click “Remove Background (White)” to segment the portrait onto clean white.
@@ -723,7 +723,7 @@ export function PassportPhotoStudio({
                   type="button"
                   disabled={!loadedImage || processingBg || saving}
                   onClick={handleBrowserBgRemoval}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-50"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-cream border border-ink text-ink hover:bg-ink/10 disabled:opacity-50"
                 >
                   <Wand2 className="h-4 w-4" />
                   {processingBg ? 'Removing Background...' : 'Remove Background (Browser AI)'}
@@ -734,7 +734,7 @@ export function PassportPhotoStudio({
                     type="button"
                     disabled={!loadedImage || processingBg || saving}
                     onClick={() => handleSave({ useServerRemoveBg: true })}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-white border border-emerald-600 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-cream border border-ink/60 text-ink hover:bg-ink/10 disabled:opacity-50"
                   >
                     Process via Server remove.bg & Save
                   </button>
@@ -744,7 +744,7 @@ export function PassportPhotoStudio({
                   type="button"
                   disabled={!loadedImage || processingBg || saving}
                   onClick={() => handleSave({ useServerRemoveBg: false })}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-ink text-cream hover:opacity-90 disabled:opacity-50"
                 >
                   {saving ? (
                     <>

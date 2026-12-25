@@ -111,7 +111,7 @@ export default function App() {
             <Route
               path="/templates"
               element={
-                <RequireAuth allowedRoles={['PRINCIPAL', 'CLERK']}>
+                <RequireAuth allowedRoles={['PRINCIPAL']}>
                   <TemplateDesignerPage />
                 </RequireAuth>
               }
