@@ -140,7 +140,10 @@ router.get(
 
     res.setHeader('Content-Type', safeContentType);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, max-age=180');
+    res.setHeader(
+      'Cache-Control',
+      exp && sig ? 'private, max-age=600, immutable' : 'private, max-age=180'
+    );
     fileObj.stream.pipe(res);
   })
 );

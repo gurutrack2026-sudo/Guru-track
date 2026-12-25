@@ -69,7 +69,80 @@ function readCustomFieldsPlain(student) {
   return {};
 }
 
-export function getStudentFieldValue(student, fieldKey) {
+const ROMAN_NUMERALS = [
+  [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'],
+  [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'],
+];
+
+function toRoman(num) {
+  const n = Math.floor(Number(num));
+  if (!Number.isFinite(n) || n <= 0 || n > 100) return String(num || '');
+  let rem = n;
+  let out = '';
+  for (const [val, sym] of ROMAN_NUMERALS) {
+    while (rem >= val) {
+      out += sym;
+      rem -= val;
+    }
+  }
+  return out;
+}
+
+function toOrdinal(num) {
+  const n = Math.floor(Number(num));
+  if (!Number.isFinite(n) || n <= 0) return String(num || '');
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1: return `${n}st`;
+    case 2: return `${n}nd`;
+    case 3: return `${n}rd`;
+    default: return `${n}th`;
+  }
+}
+
+export function formatClassDivisionValue(className, division, valueFormat = 'full') {
+  const rawClass = String(className || '').trim();
+  const rawDiv = String(division || '').trim();
+  if (!rawClass && !rawDiv) return '';
+
+  const fmt = String(valueFormat || 'full').trim();
+  if (fmt === 'full' || !fmt) {
+    return `${rawClass}${rawDiv ? ` - ${rawDiv}` : ''}`;
+  }
+
+  // Extract leading standard/grade number if present (e.g. "Standard 5", "Std. 10", "Class 3", "5th")
+  const numMatch = rawClass.match(/(?:standard|std\.?|class|grade)?\s*(\d{1,2})\s*(?:st|nd|rd|th)?\b/i);
+  const num = numMatch ? Number(numMatch[1]) : null;
+  const shortText = rawClass
+    .replace(/^(?:standard|std\.?|class|grade)\s+/i, '')
+    .trim();
+
+  if (fmt === 'short_dash') {
+    const c = num ? toOrdinal(num) : shortText;
+    return `${c}${rawDiv ? ` - ${rawDiv}` : ''}`;
+  }
+  if (fmt === 'numeric_dash') {
+    const c = num ? String(num) : shortText;
+    return `${c}${rawDiv ? ` - ${rawDiv}` : ''}`;
+  }
+  if (fmt === 'short_only') {
+    return num ? toOrdinal(num) : shortText;
+  }
+  if (fmt === 'numeric_only') {
+    return num ? String(num) : shortText;
+  }
+  if (fmt === 'roman_dash') {
+    const c = num ? toRoman(num) : shortText;
+    return `${c}${rawDiv ? ` - ${rawDiv}` : ''}`;
+  }
+  if (fmt === 'roman_only') {
+    return num ? toRoman(num) : shortText;
+  }
+  return `${rawClass}${rawDiv ? ` - ${rawDiv}` : ''}`;
+}
+
+export function getStudentFieldValue(student, fieldKey, valueFormat = 'full') {
   if (!student || !fieldKey) return '';
   switch (fieldKey) {
     case 'fullName':
@@ -80,12 +153,14 @@ export function getStudentFieldValue(student, fieldKey) {
       return student.admissionNumber || '';
     case 'className':
     case 'class':
-      return student.className || '';
+      return valueFormat && valueFormat !== 'full'
+        ? formatClassDivisionValue(student.className, '', valueFormat)
+        : student.className || '';
     case 'division':
     case 'section':
       return student.division || '';
     case 'classDivision':
-      return `${student.className || ''}${student.division ? ` - ${student.division}` : ''}`;
+      return formatClassDivisionValue(student.className, student.division, valueFormat);
     case 'rollNumber':
       return student.rollNumber || '';
     case 'dateOfBirth':
@@ -141,7 +216,7 @@ export function resolveElementText(
     }
     case 'FIELD':
     case 'STUDENT_FIELD': {
-      const val = getStudentFieldValue(student, el.fieldKey);
+      const val = getStudentFieldValue(student, el.fieldKey, el.valueFormat || 'full');
       if (!val) return '';
       return el.showLabel && el.label ? `${el.label}: ${val}` : val;
     }

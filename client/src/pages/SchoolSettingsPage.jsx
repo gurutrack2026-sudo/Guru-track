@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Upload, Trash2, Save, Loader2 } from 'lucide-react';
+import { Upload, Trash2, Save, Loader2, PenTool } from 'lucide-react';
 import { apiRequest, resolveApiAssetUrl } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { AlertBanner, LoadingState } from '../components/StatusFeedback';
 import { SchoolLogoBadge } from '../components/SchoolLogoBadge';
+import { SignaturePadModal } from '../components/SignaturePadModal';
 
 export function SchoolSettingsPage() {
   const { setSchool } = useAuth();
@@ -12,6 +13,7 @@ export function SchoolSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [sigPadOpen, setSigPadOpen] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -224,6 +226,16 @@ export function SchoolSettingsPage() {
                   className="hidden"
                 />
               </label>
+              {item.kind === 'signature' && (
+                <button
+                  type="button"
+                  disabled={uploadingLogo}
+                  onClick={() => setSigPadOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink text-ink text-xs font-semibold hover:bg-ink/5"
+                >
+                  <PenTool className="h-3.5 w-3.5" /> Draw
+                </button>
+              )}
               {item.url && (
                 <button
                   type="button"
@@ -310,6 +322,19 @@ export function SchoolSettingsPage() {
 
         <div>
           <label className="block text-xs font-medium text-ink/80 mb-1">
+            Official Website (used on card footer)
+          </label>
+          <input
+            type="url"
+            placeholder="https://yourschool.edu"
+            value={form.website}
+            onChange={(e) => setForm({ ...form, website: e.target.value })}
+            className="w-full px-3 py-2 rounded-lg border border-ink/35 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-ink/80 mb-1">
             Address
           </label>
           <textarea
@@ -329,6 +354,16 @@ export function SchoolSettingsPage() {
           Save School Settings
         </button>
       </form>
+
+      <SignaturePadModal
+        isOpen={sigPadOpen}
+        onClose={() => setSigPadOpen(false)}
+        onSaved={(updatedSchool) => {
+          setSchoolObj(updatedSchool);
+          setSchool(updatedSchool);
+          setSuccess('Principal signature drawn and saved.');
+        }}
+      />
     </div>
   );
 }

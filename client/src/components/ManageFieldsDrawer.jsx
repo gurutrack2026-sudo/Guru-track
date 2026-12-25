@@ -47,6 +47,7 @@ function generateInternalKey(label, existingKeys) {
 export function ManageFieldsDrawer({
   fields,
   template,
+  saveHint = 'Changes apply when you Publish your card design.',
   onChangeFields,
   onToggleFieldOnCard,
   onClose,
@@ -146,7 +147,7 @@ export function ManageFieldsDrawer({
         <div className="px-5 py-4 border-b border-ink/20 flex items-center justify-between gap-2 shrink-0">
           <div>
             <h2 className="font-headline text-xl font-semibold text-ink">Manage Fields</h2>
-            <p className="text-xs text-ink/70">Changes apply when you Publish your card design.</p>
+            <p className="text-xs text-ink/70">{saveHint}</p>
           </div>
           <button
             type="button"

@@ -25,7 +25,7 @@ const EMPTY_FORM = {
   fullName: '',
   admissionNumber: '',
   dateOfBirth: '',
-  bloodGroup: 'O+',
+  bloodGroup: '',
   address: '',
   mobileNumber: '',
   classId: '',
@@ -125,12 +125,15 @@ export function StudentsPage() {
 
   const openAddModal = () => {
     setEditingStudent(null);
+    apiRequest('/api/school/student-fields')
+      .then((res) => setFieldSchema(res.fields || []))
+      .catch(() => {});
     const defaultClass = classes[0];
     setForm({
       ...EMPTY_FORM,
       classId: defaultClass?._id || '',
       division: defaultClass?.divisions?.[0] || 'A',
-      academicYear: defaultClass?.academicYear || '2026-27',
+      academicYear: defaultClass?.academicYear || school?.currentAcademicYear || '2026-27',
     });
     setFormError('');
     setModalOpen(true);
@@ -138,6 +141,9 @@ export function StudentsPage() {
 
   const openEditModal = (student) => {
     setEditingStudent(student);
+    apiRequest('/api/school/student-fields')
+      .then((res) => setFieldSchema(res.fields || []))
+      .catch(() => {});
     setForm({
       fullName: student.fullName || '',
       admissionNumber: student.admissionNumber || '',
@@ -412,6 +418,8 @@ export function StudentsPage() {
                             <img
                               src={resolveApiAssetUrl(s.displayPhotoUrl)}
                               alt={s.fullName}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover"
                             />
                           ) : (

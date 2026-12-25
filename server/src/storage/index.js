@@ -29,12 +29,18 @@ export function getStorageMode() {
  * Generates a short-lived HMAC token for reading a file from the API when using GridFS,
  * matching the short-lived signed URL behavior of R2 presigned URLs.
  */
-export function signGridFsFileToken(fileRef, schoolId, expiresSeconds = 300) {
+export function signGridFsFileToken(fileRef, schoolId, expiresSeconds = 300, { bucketSeconds = 0 } = {}) {
   if (!schoolId) {
     throw new Error('schoolId is required when signing tenant-scoped file URLs.');
   }
   const secret = requireFileSigningSecret();
-  const exp = Math.floor(Date.now() / 1000) + expiresSeconds;
+  const nowSec = Math.floor(Date.now() / 1000);
+  // Bucket expiry into fixed time windows so browsers reuse cached images instead of
+  // re-downloading every photo/background on each request!
+  const exp =
+    bucketSeconds > 0
+      ? Math.floor(nowSec / bucketSeconds) * bucketSeconds + bucketSeconds * 2
+      : nowSec + expiresSeconds;
   const payload = `${fileRef}|${String(schoolId)}|${exp}`;
   const sig = crypto
     .createHmac('sha256', secret)
@@ -73,7 +79,7 @@ export async function resolveAccessibleFileUrl(fileRef, schoolId) {
   if (provider.mode === 'r2') {
     return provider.getSignedReadUrl(fileRef, 300);
   }
-  const { exp, sig } = signGridFsFileToken(fileRef, schoolId, 300);
+  const { exp, sig } = signGridFsFileToken(fileRef, schoolId, 1200, { bucketSeconds: 600 });
   const encodedRef = encodeURIComponent(fileRef);
   const schoolParam = `&schoolId=${encodeURIComponent(String(schoolId))}`;
   return `/api/files/${encodedRef}?exp=${exp}&sig=${sig}${schoolParam}`;

@@ -43,6 +43,7 @@ import {
 } from '../components/CardPreviewCanvas';
 import { ManageFieldsDrawer } from '../components/ManageFieldsDrawer';
 import { SmartImportWizard } from '../components/SmartImportWizard';
+import { SignaturePadModal } from '../components/SignaturePadModal';
 
 const SAMPLE_PREVIEW_STUDENT = {
   fullName: 'Aarav Nitin Kulkarni',
@@ -101,6 +102,9 @@ export function TemplateDesignerPage() {
   const [importWizardOpen, setImportWizardOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [sigPadOpen, setSigPadOpen] = useState(false);
+  const [schoolEditDraft, setSchoolEditDraft] = useState({});
+  const [savingSchoolField, setSavingSchoolField] = useState(false);
 
   // History stack for Undo/Redo
   const [history, setHistory] = useState([]);
@@ -189,15 +193,31 @@ export function TemplateDesignerPage() {
     [historyIdx]
   );
 
-  const openDraftInEditor = useCallback((draftDoc) => {
+  const openDraftInEditor = useCallback((draftDoc, initialSide = null) => {
     const cloned = structuredClone(draftDoc);
     isInitialDraftLoadRef.current = true;
     setDraft(cloned);
+    if (Array.isArray(cloned.draftFieldSchema) && cloned.draftFieldSchema.length > 0) {
+      setFields(cloned.draftFieldSchema);
+      setFieldsDirty(true);
+    }
     setHistory([cloned]);
     setHistoryIdx(0);
     setSelectedElementId(null);
     setPreviewMode(false);
-    setSide('front');
+    const hasFrontContent =
+      Boolean(cloned.frontBackgroundRef || cloned.frontBackgroundUrl) ||
+      (cloned.frontElements || []).length > 0;
+    const hasBackContent =
+      Boolean(cloned.backBackgroundRef || cloned.backBackgroundUrl) ||
+      (cloned.backElements || []).length > 0;
+    const resolvedSide =
+      initialSide === 'back' || initialSide === 'front'
+        ? initialSide
+        : !hasFrontContent && hasBackContent
+        ? 'back'
+        : 'front';
+    setSide(resolvedSide);
     setSaveState('saved');
     setZoom(1);
     setMode('editor');
@@ -1176,12 +1196,13 @@ export function TemplateDesignerPage() {
         {/* Modals & Drawers */}
         {importWizardOpen && (
           <SmartImportWizard
+            activeTemplate={activeTemplate}
             workerStatus={workerStatus}
             fieldDefinitions={fields}
             onClose={() => setImportWizardOpen(false)}
-            onConverted={(createdDraft) => {
+            onConverted={(createdDraft, initialSide) => {
               setImportWizardOpen(false);
-              openDraftInEditor(createdDraft);
+              openDraftInEditor(createdDraft, initialSide);
             }}
           />
         )}
@@ -1190,6 +1211,7 @@ export function TemplateDesignerPage() {
           <ManageFieldsDrawer
             fields={fields}
             template={activeTemplate}
+            saveHint="Changes save immediately for Teacher & Clerk forms when you click Done."
             onChangeFields={(next) => {
               setFields(next);
               setFieldsDirty(true);
@@ -1252,14 +1274,14 @@ export function TemplateDesignerPage() {
             }}
             onClose={async () => {
               setFieldsDrawerOpen(false);
-              if (fieldsDirty && activeTemplate && !draft) {
+              if (fieldsDirty && activeTemplate) {
                 try {
                   await apiRequest('/api/school/student-fields', {
                     method: 'PUT',
                     body: { fields, confirmDeleteWithData: false },
                   });
                   setFieldsDirty(false);
-                  setBanner({ type: 'success', text: 'Updated student fields.' });
+                  setBanner({ type: 'success', text: 'Updated student fields — live immediately for teachers.' });
                   await loadAll();
                 } catch (err) {
                   setBanner({ type: 'error', text: err.message || 'Could not update fields.' });
@@ -1419,7 +1441,7 @@ export function TemplateDesignerPage() {
       </div>
 
       {/* Contextual Controls per Element Type */}
-      {['CUSTOM_TEXT', 'TEXT', 'HEADER_TEXT', 'FOOTER_TEXT', 'HEADER', 'FOOTER'].includes(el.type) && (
+      {['CUSTOM_TEXT', 'TEXT', 'STATIC_TEXT', 'HEADER_TEXT', 'FOOTER_TEXT', 'HEADER', 'FOOTER'].includes(el.type) && (
         <div>
           <label className="block font-medium text-ink/80 mb-1">Text</label>
           <textarea
@@ -1431,6 +1453,79 @@ export function TemplateDesignerPage() {
           />
         </div>
       )}
+
+      {['SCHOOL_NAME', 'SCHOOL_ADDRESS', 'SCHOOL_CONTACT', 'SCHOOL_EMAIL', 'SCHOOL_WEBSITE', 'ACADEMIC_YEAR'].includes(el.type) && (() => {
+        const schoolKeyMap = {
+          SCHOOL_NAME: { key: 'name', label: 'School Name' },
+          SCHOOL_ADDRESS: { key: 'address', label: 'School Address' },
+          SCHOOL_CONTACT: { key: 'phone', label: 'School Phone' },
+          SCHOOL_EMAIL: { key: 'email', label: 'School Email' },
+          SCHOOL_WEBSITE: { key: 'website', label: 'School Website (https://...)' },
+          ACADEMIC_YEAR: { key: 'currentAcademicYear', label: 'Academic Year' },
+        };
+        const meta = schoolKeyMap[el.type];
+        const currentVal = school?.[meta.key] || '';
+        const draftVal = schoolEditDraft[el.id] !== undefined ? schoolEditDraft[el.id] : currentVal;
+        return (
+          <div className="space-y-1.5 border border-ink/20 rounded-lg p-2.5 bg-ink/5">
+            <label className="block text-[11px] font-semibold text-ink">
+              {meta.label} (updates all cards)
+            </label>
+            {el.type === 'SCHOOL_ADDRESS' ? (
+              <textarea
+                rows={2}
+                value={draftVal}
+                onChange={(e) => setSchoolEditDraft((prev) => ({ ...prev, [el.id]: e.target.value }))}
+                className="w-full px-2 py-1 rounded border border-ink/35 bg-cream text-ink"
+              />
+            ) : (
+              <input
+                type={el.type === 'SCHOOL_EMAIL' ? 'email' : el.type === 'SCHOOL_WEBSITE' ? 'url' : 'text'}
+                value={draftVal}
+                onChange={(e) => setSchoolEditDraft((prev) => ({ ...prev, [el.id]: e.target.value }))}
+                placeholder={el.type === 'SCHOOL_WEBSITE' ? 'https://yourschool.edu' : ''}
+                className="w-full px-2 py-1 rounded border border-ink/35 bg-cream text-ink"
+              />
+            )}
+            <button
+              type="button"
+              disabled={savingSchoolField}
+              onClick={async () => {
+                setSavingSchoolField(true);
+                try {
+                  const res = await apiRequest('/api/school/settings', {
+                    method: 'PATCH',
+                    body: {
+                      name: school?.name || 'School',
+                      address: school?.address || '',
+                      phone: school?.phone || '',
+                      email: school?.email || '',
+                      website: school?.website || '',
+                      principalName: school?.principalName || '',
+                      currentAcademicYear: school?.currentAcademicYear || '2026-27',
+                      [meta.key]: draftVal,
+                    },
+                  });
+                  setSchool(res.school);
+                  setSchoolEditDraft((prev) => {
+                    const next = { ...prev };
+                    delete next[el.id];
+                    return next;
+                  });
+                  setBanner({ type: 'success', text: `${meta.label} updated across all cards.` });
+                } catch (err) {
+                  setBanner({ type: 'error', text: err.message || `Could not save ${meta.label}.` });
+                } finally {
+                  setSavingSchoolField(false);
+                }
+              }}
+              className="px-2.5 py-1 rounded bg-ink text-cream text-[11px] font-semibold hover:opacity-90 disabled:opacity-50"
+            >
+              {savingSchoolField ? 'Saving...' : `Save ${meta.label}`}
+            </button>
+          </div>
+        );
+      })()}
 
       {el.groupId && (
         <div className="flex items-center justify-between gap-2 p-2 rounded border border-ink/25 bg-ink/5 text-[11px]">
@@ -1473,6 +1568,36 @@ export function TemplateDesignerPage() {
             />
             Show label prefix
           </label>
+          {el.showLabel !== false && (
+            <div>
+              <label className="block text-[11px] text-ink/75 mb-1">Label prefix</label>
+              <input
+                type="text"
+                value={el.label || ''}
+                onChange={(e) => updateSelectedElement({ label: e.target.value })}
+                placeholder="e.g. Class, Std, ID"
+                className="w-full px-2 py-1 rounded border border-ink/35 bg-cream text-ink"
+              />
+            </div>
+          )}
+          {(el.fieldKey === 'classDivision' || el.fieldKey === 'className') && (
+            <div>
+              <label className="block text-[11px] text-ink/75 mb-1">Class display format</label>
+              <select
+                value={el.valueFormat || 'full'}
+                onChange={(e) => updateSelectedElement({ valueFormat: e.target.value }, true)}
+                className="w-full px-2 py-1 rounded border border-ink/35 bg-cream text-ink"
+              >
+                <option value="full">Standard 5 - A (Full)</option>
+                <option value="short_dash">5th - A</option>
+                <option value="numeric_dash">5 - A</option>
+                <option value="short_only">5th (Class only)</option>
+                <option value="numeric_only">5 (Number only)</option>
+                <option value="roman_dash">V - A (Roman)</option>
+                <option value="roman_only">V (Roman only)</option>
+              </select>
+            </div>
+          )}
         </div>
       )}
 
@@ -1501,6 +1626,15 @@ export function TemplateDesignerPage() {
                 }}
               />
             </label>
+            {(el.type === 'SCHOOL_SIGNATURE' || el.type === 'SIGNATURE') && (
+              <button
+                type="button"
+                onClick={() => setSigPadOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-ink text-xs font-semibold hover:bg-ink/5"
+              >
+                <PenTool className="h-3.5 w-3.5" /> Draw
+              </button>
+            )}
             <button
               type="button"
               onClick={() =>
@@ -1780,7 +1914,18 @@ export function TemplateDesignerPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-ink/75 mb-1">Fill</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] text-ink/75">Fill</label>
+                {el.backgroundColor && (
+                  <button
+                    type="button"
+                    onClick={() => updateSelectedElement({ backgroundColor: '' }, true)}
+                    className="text-[10px] underline text-ink/70 hover:text-ink"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
               <input
                 type="color"
                 value={el.backgroundColor || '#FFFFFF'}
@@ -2610,7 +2755,12 @@ export function TemplateDesignerPage() {
             setFieldsDirty(true);
           }}
           onToggleFieldOnCard={handleToggleFieldOnCard}
-          onClose={() => setFieldsDrawerOpen(false)}
+          onClose={() => {
+            setFieldsDrawerOpen(false);
+            if (fieldsDirty && draft?._id && !draft.isActive) {
+              persistDraftNow(draft, fields);
+            }
+          }}
         />
       )}
 
@@ -2682,6 +2832,15 @@ export function TemplateDesignerPage() {
           </div>
         </div>
       )}
+
+      <SignaturePadModal
+        isOpen={sigPadOpen}
+        onClose={() => setSigPadOpen(false)}
+        onSaved={(updatedSchool) => {
+          setSchool(updatedSchool);
+          setBanner({ type: 'success', text: 'Principal signature saved.' });
+        }}
+      />
     </div>
   );
 }

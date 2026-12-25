@@ -100,6 +100,10 @@ const elementSchema = z.object({
   groupId: z.string().optional().default(''),
   label: z.string().optional().default(''),
   showLabel: z.boolean().optional().default(true),
+  valueFormat: z
+    .enum(['', 'full', 'short_dash', 'numeric_dash', 'short_only', 'numeric_only', 'roman_dash', 'roman_only'])
+    .optional()
+    .default('full'),
   text: z.string().optional().default(''),
   assetRef: z.string().optional().default(''),
   visible: z.boolean().optional().default(true),

@@ -17,7 +17,6 @@
  *    all SVG paths, colors, field keys, and coordinates sanitized before DB storage.
  */
 
-import { GoogleGenAI } from '@google/genai';
 import sharp from 'sharp';
 import { env } from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
@@ -172,7 +171,7 @@ export function getGeminiApiKey() {
 
 export function checkDesignEngineHealth() {
   const apiKey = getGeminiApiKey();
-  const model = env.geminiModel || 'gemini-helium';
+  const model = env.geminiModel || 'gemini-3.5-flash-lite';
   if (!apiKey) {
     return {
       available: false,
@@ -1072,104 +1071,252 @@ function computeStats(detections) {
   };
 }
 
+function extractInteractionOutputText(data) {
+  if (!data) return '';
+  if (typeof data.output_text === 'string' && data.output_text.trim()) {
+    return data.output_text;
+  }
+  const steps = Array.isArray(data.steps) ? data.steps : [];
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const step = steps[i];
+    if (step?.type !== 'model_output' || !Array.isArray(step.content)) continue;
+    const parts = step.content
+      .filter((item) => item?.type === 'text' && typeof item.text === 'string')
+      .map((item) => item.text);
+    if (parts.length > 0) return parts.join('');
+  }
+  const outputs = Array.isArray(data.outputs) ? data.outputs : [];
+  const outParts = outputs
+    .filter((item) => item?.type === 'text' && typeof item.text === 'string')
+    .map((item) => item.text);
+  return outParts.join('');
+}
+
 async function createInteractionWithFallback(_aiUnused, payload, preferredModels) {
   const apiKey = getGeminiApiKey();
   const models = [...new Set(preferredModels.filter(Boolean))];
   let lastErr = null;
   for (let i = 0; i < models.length; i += 1) {
     const model = models[i];
-    // Keep timeout bounded so a busy primary model falls back swiftly instead of blocking 2+ minutes.
-    // Fresh GoogleGenAI client + cloned input array prevents Node 22 undici `TypeError: unusable`.
-    const maxAttempts = 1;
-    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      try {
-        const freshClient = new GoogleGenAI({
-          apiKey,
-          httpOptions: { timeout: 40000, retryOptions: { attempts: 1 } },
-        });
-        const clonedPayload = {
-          ...payload,
-          model,
-          input: Array.isArray(payload.input)
-            ? payload.input.map((part) => ({ ...part }))
-            : payload.input,
-        };
-        return {
-          modelUsed: model,
-          interaction: await freshClient.interactions.create(clonedPayload),
-        };
-      } catch (err) {
-        lastErr = err;
-        const status = Number(err?.status || err?.code || 0);
-        const msg = String(err?.message || '');
-        const retryable =
-          status === 503 ||
-          status === 429 ||
-          status === 500 ||
-          status === 504 ||
-          /high demand|unavailable|timeout|unusable|connection|fetch failed|ECONNRESET|socket/i.test(msg);
-        if (!retryable) throw err;
-        if (attempt < maxAttempts) {
-          await new Promise((r) => setTimeout(r, 900));
+    const bodyJson = JSON.stringify({
+      ...payload,
+      model,
+      store: false,
+    });
+    // Use direct REST fetch + AbortSignal.timeout(35000) to bypass Node 22 @google/genai
+    // `TypeError: unusable` and SDK retry hangs that previously blocked imports for 190+ seconds.
+    const url = 'https://generativelanguage.googleapis.com/v1/interactions';
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: bodyJson,
+        signal: AbortSignal.timeout(35000),
+      });
+      const textBody = await resp.text();
+      if (!resp.ok) {
+        let parsedMsg = textBody.slice(0, 220);
+        try {
+          const j = JSON.parse(textBody);
+          parsedMsg = j?.error?.message || parsedMsg;
+        } catch {
+          // Keep raw snippet
         }
+        const err = new Error(parsedMsg);
+        err.status = resp.status;
+        lastErr = err;
+        console.warn(`[GeminiDesignEngine] ${model} HTTP ${resp.status}: ${parsedMsg.slice(0, 140)}`);
+        const retryable =
+          resp.status === 503 ||
+          resp.status === 429 ||
+          resp.status === 500 ||
+          resp.status === 504 ||
+          resp.status === 404 ||
+          /high demand|unavailable|overloaded|not found|timeout/i.test(parsedMsg);
+        if (!retryable) throw err;
+        if (i < models.length - 1) {
+          await new Promise((r) => setTimeout(r, 700));
+        }
+        continue;
+      }
+      const data = JSON.parse(textBody);
+      return {
+        modelUsed: model,
+        interaction: {
+          ...data,
+          output_text: extractInteractionOutputText(data),
+        },
+      };
+    } catch (err) {
+      lastErr = err;
+      const status = Number(err?.status || err?.code || 0);
+      const msg = String(err?.message || '');
+      console.warn(`[GeminiDesignEngine] ${model} error (${status || err?.name}): ${msg.slice(0, 140)}`);
+      const retryable =
+        status === 503 ||
+        status === 429 ||
+        status === 500 ||
+        status === 504 ||
+        status === 404 ||
+        /high demand|unavailable|timeout|abort|unusable|connection|fetch failed|ECONNRESET|socket/i.test(msg);
+      if (!retryable) throw err;
+      if (i < models.length - 1) {
+        await new Promise((r) => setTimeout(r, 700));
       }
     }
   }
+  const detail = lastErr?.status ? `HTTP ${lastErr.status}` : lastErr?.name || 'timeout';
   throw new AppError(
     503,
-    `AI design analysis is temporarily busy (${lastErr?.status || 'network error'}). Please wait a few seconds and click Analyze again.`,
+    `AI design analysis is temporarily busy (${detail}). Please wait a few seconds and click Analyze again.`,
     'AI_SERVICE_BUSY'
   );
 }
 
+async function detectCardsOnSheetLocally(sheetPngBuffer) {
+  try {
+    const { data, info } = await sharp(sheetPngBuffer)
+      .resize(400, 400, { fit: 'inside', withoutEnlargement: true })
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const W = info.width;
+    const H = info.height;
+    const ch = info.channels;
+
+    // Sample sheet background color from the 4 corners (handles white, cream, or soft gray sheets)
+    const cornerSamples = [];
+    for (const [cx, cy] of [[2, 2], [W - 3, 2], [2, H - 3], [W - 3, H - 3]]) {
+      const idx = (cy * W + cx) * ch;
+      cornerSamples.push([data[idx], data[idx + 1], data[idx + 2]]);
+    }
+    const bgR = Math.round(median(cornerSamples.map((c) => c[0])));
+    const bgG = Math.round(median(cornerSamples.map((c) => c[1])));
+    const bgB = Math.round(median(cornerSamples.map((c) => c[2])));
+
+    // Mark foreground (non-sheet-background) pixels
+    const colHits = new Int32Array(W);
+    for (let y = Math.floor(H * 0.08); y < Math.floor(H * 0.96); y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        const idx = (y * W + x) * ch;
+        const dist = Math.abs(data[idx] - bgR) + Math.abs(data[idx + 1] - bgG) + Math.abs(data[idx + 2] - bgB);
+        if (dist > 30) colHits[x] += 1;
+      }
+    }
+
+    // Group contiguous column spans that have substantial ink (card body >= 12% height)
+    const minColInk = Math.max(8, Math.floor(H * 0.12));
+    const spans = [];
+    let inSpan = false;
+    let startX = 0;
+    for (let x = 0; x < W; x += 1) {
+      if (!inSpan && colHits[x] >= minColInk) {
+        inSpan = true;
+        startX = x;
+      } else if (inSpan && colHits[x] < minColInk) {
+        if (x - startX >= W * 0.12) spans.push([startX, x - 1]);
+        inSpan = false;
+      }
+    }
+    if (inSpan && W - startX >= W * 0.12) spans.push([startX, W - 1]);
+
+    const cards = [];
+    for (const [sx, ex] of spans.slice(0, 2)) {
+      let minY = H;
+      let maxY = 0;
+      const minRowInk = Math.max(6, Math.floor((ex - sx) * 0.28));
+      for (let y = Math.floor(H * 0.08); y < Math.floor(H * 0.98); y += 1) {
+        let rowInk = 0;
+        for (let x = sx; x <= ex; x += 1) {
+          const idx = (y * W + x) * ch;
+          const dist = Math.abs(data[idx] - bgR) + Math.abs(data[idx + 1] - bgG) + Math.abs(data[idx + 2] - bgB);
+          if (dist > 30) rowInk += 1;
+        }
+        if (rowInk >= minRowInk) {
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+      if (maxY > minY + H * 0.22) {
+        const bw = ex - sx;
+        const bh = maxY - minY;
+        cards.push({
+          side: cards.length === 0 ? 'front' : 'back',
+          orientation: bh > bw * 1.05 ? 'portrait' : 'landscape',
+          box: [
+            Math.max(0, Math.round((sx / W) * 1000)),
+            Math.max(0, Math.round((minY / H) * 1000)),
+            Math.min(1000, Math.round((ex / W) * 1000)),
+            Math.min(1000, Math.round((maxY / H) * 1000)),
+          ],
+        });
+      }
+    }
+    return cards;
+  } catch {
+    return [];
+  }
+}
+
 async function detectCardCropsOnSheet(ai, sheetPngBuffer) {
+  // Compress to small ~60KB JPEG so upload completes in <1s instead of timing out on raw 1.7MB PNG
   const thumb = await sharp(sheetPngBuffer)
-    .resize(1100, 1100, { fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality: 86 })
+    .resize(900, 900, { fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 76 })
     .toBuffer();
 
-  const { interaction } = await createInteractionWithFallback(
-    ai,
-    {
-      store: false,
-      input: [
-        {
+  try {
+    const { interaction } = await createInteractionWithFallback(
+      ai,
+      {
+        store: false,
+        generation_config: { thinking_level: 'low' },
+        input: [
+          {
+            type: 'text',
+            text: 'Locate every physical ID card on this sheet. Return its side ("front" or "back"), orientation ("portrait" or "landscape"), and TIGHT outer rounded boundary box [x1, y1, x2, y2] in 0..1000 sheet coordinates. EXCLUDE floating "FRONT"/"BACK" label pills, drop shadows, and outer sheet ribbons.',
+          },
+          { type: 'image', data: thumb.toString('base64'), mime_type: 'image/jpeg' },
+        ],
+        response_format: {
           type: 'text',
-          text: 'Locate every physical ID card on this sheet. Return its side ("front" or "back"), orientation ("portrait" or "landscape"), and TIGHT outer rounded boundary box [x1, y1, x2, y2] in 0..1000 sheet coordinates. EXCLUDE floating "FRONT"/"BACK" label pills, drop shadows, and outer sheet ribbons.',
+          mime_type: 'application/json',
+          schema: SHEET_CARDS_SCHEMA,
         },
-        { type: 'image', data: thumb.toString('base64'), mime_type: 'image/jpeg' },
-      ],
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: SHEET_CARDS_SCHEMA,
       },
-    },
-    [env.geminiFastModel || 'gemini-3.5-flash-lite', env.geminiModel || 'gemini-helium']
-  );
-  const parsed = parseJsonLoose(interaction.output_text);
-  return Array.isArray(parsed.cards) ? parsed.cards.slice(0, 2) : [];
+      [env.geminiFastModel || 'gemini-3.1-flash-lite', env.geminiModel || 'gemini-3.5-flash-lite']
+    );
+    const parsed = parseJsonLoose(interaction.output_text);
+    const found = Array.isArray(parsed.cards) ? parsed.cards.slice(0, 2) : [];
+    if (found.length > 0) return found;
+  } catch (err) {
+    console.warn(`[GeminiDesignEngine] Sheet crop AI failed, using local CV cropper: ${err?.message}`);
+  }
+  return detectCardsOnSheetLocally(sheetPngBuffer);
 }
 
 async function analyzeSingleSideBuffer({ ai, buffer, side, importMode, cardWidthMm, cardHeightMm, excludeLanyardHole, model }) {
   const norm = await validateAndNormalizeImage(buffer, {
-    width: 1200,
-    height: 1200,
+    width: 960,
+    height: 960,
     fit: 'inside',
     withoutEnlargement: true,
     outputFormat: 'jpeg',
+    quality: 80,
   });
 
   const isPortrait = norm.height > norm.width * 1.05;
   const wMm = cardWidthMm >= 35 ? cardWidthMm : isPortrait ? 54.0 : 85.6;
   const hMm = cardHeightMm >= 35 ? cardHeightMm : isPortrait ? 85.6 : 54.0;
-  // Use 'medium' thinking in vector mode so header/footer/curves are accurately traced; 'low' in clean_bg mode for fast boxes!
-  const thinkingLevel =
-    env.geminiThinkingLevel || (importMode === 'clean_bg' ? 'low' : 'medium');
+  // Always default to 'low' thinking level: 'medium' triggered HTTP 503/timeouts on flash-lite models,
+  // while 'low' returns crisp structured JSON detections in ~6-14 seconds.
+  const thinkingLevel = env.geminiThinkingLevel || 'low';
 
-  const fastModel = env.geminiFastModel || 'gemini-3.5-flash-lite';
-  // Use gemini-helium first in BOTH modes so {x1,y1,x2,y2} boxes and curves stay crisp; fall back cleanly on 503/429!
-  const order = [model, fastModel];
+  const fastModel = env.geminiFastModel || 'gemini-3.1-flash-lite';
+  const order = [model, fastModel, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
   const { interaction, modelUsed } = await createInteractionWithFallback(
     ai,
@@ -1221,9 +1368,9 @@ export async function analyzeCardWithGemini({
   }
 
   const mode = importMode === 'clean_bg' ? 'clean_bg' : 'vector';
-  const model = env.geminiModel || 'gemini-helium';
+  const model = env.geminiModel || 'gemini-3.5-flash-lite';
   const t0 = Date.now();
-  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 65000 } });
+  const ai = null;
   const isPdf = draft.sourceKind === 'pdf';
 
   const previewRefs = {
@@ -1294,21 +1441,22 @@ export async function analyzeCardWithGemini({
     throw new Error('No card image or PDF page found to analyze.');
   }
 
-  // === Step 2: Analyze Front & Back (run sequentially if 2 sides to prevent undici concurrent stream glitches) ===
-  const sideResults = [];
-  for (const c of cards) {
-    const res = await analyzeSingleSideBuffer({
-      ai,
-      buffer: c.buffer,
-      side: c.side,
-      importMode: mode,
-      cardWidthMm: 0,
-      cardHeightMm: 0,
-      excludeLanyardHole,
-      model,
-    });
-    sideResults.push({ ...res, sourceBuffer: c.buffer });
-  }
+  // === Step 2: Analyze Front & Back in parallel (stateless REST fetch, zero shared SDK sockets) ===
+  const sideResults = await Promise.all(
+    cards.map(async (c) => {
+      const res = await analyzeSingleSideBuffer({
+        ai,
+        buffer: c.buffer,
+        side: c.side,
+        importMode: mode,
+        cardWidthMm: 0,
+        cardHeightMm: 0,
+        excludeLanyardHole,
+        model,
+      });
+      return { ...res, sourceBuffer: c.buffer };
+    })
+  );
 
   // Use consistent orientation/size across both sides (derived from front or first card)
   const primary = sideResults.find((r) => r.side === 'front') || sideResults[0];

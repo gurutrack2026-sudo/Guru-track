@@ -238,6 +238,7 @@ function buildReviewTemplatePreview(draft) {
 
 export function SmartImportWizard({
   initialDraft = null,
+  activeTemplate = null,
   workerStatus = null,
   fieldDefinitions = [],
   onClose,
@@ -254,11 +255,13 @@ export function SmartImportWizard({
   // Default to instant, zero-AI Blank Card Template upload so schools go live in seconds!
   const [uploadTab, setUploadTab] = useState(initialDraft ? 'ai' : 'blank'); // 'blank' | 'file' | 'ai'
   const [addStarterFields, setAddStarterFields] = useState(true);
-  const [addSchoolHeaderSlots, setAddSchoolHeaderSlots] = useState(false);
+  const [addHeaderFooterSlots, setAddHeaderFooterSlots] = useState(true);
+  const [headerFooterTextColor, setHeaderFooterTextColor] = useState('#FFFFFF');
+  const [keepActiveOtherSide, setKeepActiveOtherSide] = useState(true);
   const [reviewSide, setReviewSide] = useState('front');
 
   const [name, setName] = useState('');
-  const [importMode, setImportMode] = useState(initialDraft?.importMode || 'vector');
+  const [importMode, setImportMode] = useState(initialDraft?.importMode || 'clean_bg');
   const [sidesMode, setSidesMode] = useState('two');
   const [frontFile, setFrontFile] = useState(null);
   const [backFile, setBackFile] = useState(null);
@@ -343,181 +346,371 @@ export function SmartImportWizard({
     return () => URL.revokeObjectURL(u);
   }, [backFile]);
 
-  const buildStarterElements = (isPortrait, includeSchoolHeader, includeBack) => {
+  const buildStarterElements = (
+    isPortrait,
+    includeHeaderFooter,
+    includeFront,
+    includeBack,
+    hfColor = '#FFFFFF'
+  ) => {
     const uid = (p) => `${p}-${Math.random().toString(36).slice(2, 7)}`;
     const front = [];
     const back = [];
 
-    if (includeSchoolHeader) {
-      front.push(
-        {
-          id: uid('logo'), type: 'SCHOOL_LOGO', label: 'School Logo', showLabel: false,
-          visible: true, xMm: 3.5, yMm: 3.5, widthMm: isPortrait ? 10 : 9, heightMm: isPortrait ? 10 : 9,
-          borderRadiusMm: 1, zIndex: 3,
-        },
-        {
-          id: uid('sname'), type: 'SCHOOL_NAME', label: 'School Name', showLabel: false, text: '',
-          visible: true, autoFit: true, allowWrap: true, minFontSizePt: 4.5,
-          xMm: isPortrait ? 15 : 14.5, yMm: isPortrait ? 4.5 : 3.5,
-          widthMm: isPortrait ? 36 : 66, heightMm: isPortrait ? 7 : 6,
-          fontSizePt: isPortrait ? 7.5 : 8.5, fontWeight: 'bold', color: '#FFFFFF', align: 'left', zIndex: 3,
-        }
-      );
-    }
-
     if (isPortrait) {
-      front.push(
-        {
-          id: uid('photo'), type: 'STUDENT_PHOTO', label: 'Student Photo', showLabel: false,
-          visible: true, photoShape: 'rounded', photoFit: 'cover',
-          strokeColor: '', strokeWidthMm: 0, backgroundColor: '',
-          xMm: 16, yMm: 26.5, widthMm: 22, heightMm: 23.5, borderRadiusMm: 2, zIndex: 4,
-        },
-        {
-          id: uid('name'), type: 'STUDENT_FIELD', fieldKey: 'fullName', label: 'Name', showLabel: false,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 5,
-          xMm: 3.5, yMm: 52.5, widthMm: 47, heightMm: 4.5,
-          fontSizePt: 8.5, fontWeight: 'bold', color: '#091315', align: 'center', zIndex: 5,
-        },
-        {
-          id: uid('cls'), type: 'STUDENT_FIELD', fieldKey: 'classDivision', label: 'Class', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 4, yMm: 58, widthMm: 46, heightMm: 3.6,
-          fontSizePt: 6.5, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
-        },
-        {
-          id: uid('roll'), type: 'STUDENT_FIELD', fieldKey: 'rollNumber', label: 'Roll No', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 4, yMm: 62, widthMm: 46, heightMm: 3.6,
-          fontSizePt: 6.5, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
-        },
-        {
-          id: uid('id'), type: 'STUDENT_FIELD', fieldKey: 'admissionNumber', label: 'Student ID', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 4, yMm: 66, widthMm: 46, heightMm: 3.6,
-          fontSizePt: 6.5, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
-        },
-        {
-          id: uid('dob'), type: 'STUDENT_FIELD', fieldKey: 'dateOfBirth', label: 'DOB', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 4, yMm: 70, widthMm: 46, heightMm: 3.6,
-          fontSizePt: 6.5, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
-        },
-        {
-          id: uid('mob'), type: 'STUDENT_FIELD', fieldKey: 'mobileNumber', label: 'Phone', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 4, yMm: 74, widthMm: 46, heightMm: 3.6,
-          fontSizePt: 6.5, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+      if (includeFront) {
+        if (includeHeaderFooter) {
+          front.push(
+            {
+              id: uid('logo'), type: 'SCHOOL_LOGO', label: 'School Logo', showLabel: false,
+              visible: true, backgroundColor: '', strokeColor: '', strokeWidthMm: 0,
+              xMm: 3, yMm: 3.5, widthMm: 10.5, heightMm: 10.5, borderRadiusMm: 1, zIndex: 3,
+            },
+            {
+              id: uid('sname'), type: 'SCHOOL_NAME', label: 'School Name', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: true, minFontSizePt: 4.5, backgroundColor: '',
+              xMm: 15, yMm: 3.4, widthMm: 36, heightMm: 6.4,
+              fontSizePt: 7.2, fontWeight: 'bold', color: hfColor, align: 'left', zIndex: 3,
+            },
+            {
+              id: uid('saddr'), type: 'SCHOOL_ADDRESS', label: 'School Address', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: true, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 15, yMm: 10.1, widthMm: 36, heightMm: 4.4,
+              fontSizePt: 4.5, fontWeight: 'normal', color: hfColor, align: 'left', zIndex: 3,
+            },
+            {
+              id: uid('ftitle'), type: 'STATIC_TEXT', label: 'Card Title', showLabel: false,
+              text: 'STUDENT IDENTITY CARD',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4, backgroundColor: '',
+              xMm: 3, yMm: 17.8, widthMm: 48, heightMm: 3.6,
+              fontSizePt: 5.5, fontWeight: 'bold', color: hfColor, align: 'center', zIndex: 3,
+            },
+            {
+              id: uid('fweb'), type: 'SCHOOL_WEBSITE', label: 'School Website', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 3, yMm: 80.2, widthMm: 48, heightMm: 3.4,
+              fontSizePt: 4.9, fontWeight: 'bold', color: hfColor, align: 'center', zIndex: 3,
+            }
+          );
         }
-      );
+        front.push(
+          {
+            id: uid('photo'), type: 'STUDENT_PHOTO', label: 'Student Photo', showLabel: false,
+            visible: true, photoShape: 'rounded', photoFit: 'cover',
+            strokeColor: '', strokeWidthMm: 0, backgroundColor: '',
+            xMm: 17, yMm: 23.5, widthMm: 20, heightMm: 22, borderRadiusMm: 2, zIndex: 4,
+          },
+          {
+            id: uid('name'), type: 'STUDENT_FIELD', fieldKey: 'fullName', label: 'Name', showLabel: false,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 5, backgroundColor: '',
+            xMm: 3, yMm: 47.4, widthMm: 48, heightMm: 4.2,
+            fontSizePt: 8, fontWeight: 'bold', color: '#091315', align: 'center', zIndex: 5,
+          },
+          {
+            id: uid('cls'), type: 'STUDENT_FIELD', fieldKey: 'classDivision', label: 'Class', showLabel: true,
+            valueFormat: 'short_dash',
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 3.5, yMm: 52.3, widthMm: 47, heightMm: 3.4,
+            fontSizePt: 6.1, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('roll'), type: 'STUDENT_FIELD', fieldKey: 'rollNumber', label: 'Roll No', showLabel: true,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 3.5, yMm: 56.0, widthMm: 47, heightMm: 3.4,
+            fontSizePt: 6.1, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('id'), type: 'STUDENT_FIELD', fieldKey: 'admissionNumber', label: 'Student ID', showLabel: true,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 3.5, yMm: 59.7, widthMm: 47, heightMm: 3.4,
+            fontSizePt: 6.1, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('dob'), type: 'STUDENT_FIELD', fieldKey: 'dateOfBirth', label: 'DOB', showLabel: true,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 3.5, yMm: 63.4, widthMm: 47, heightMm: 3.4,
+            fontSizePt: 6.1, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('mob'), type: 'STUDENT_FIELD', fieldKey: 'mobileNumber', label: 'Phone', showLabel: true,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 3.5, yMm: 67.1, widthMm: 47, heightMm: 3.4,
+            fontSizePt: 6.1, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('sig'), type: 'SCHOOL_SIGNATURE', label: 'Principal Signature', showLabel: false,
+            visible: true, backgroundColor: '', strokeColor: '', strokeWidthMm: 0,
+            xMm: 33, yMm: 71.2, widthMm: 17.5, heightMm: 4.5, zIndex: 5,
+          },
+          {
+            id: uid('siglbl'), type: 'STATIC_TEXT', label: 'Signature Label', showLabel: false,
+            text: 'Principal',
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+            xMm: 33, yMm: 75.9, widthMm: 17.5, heightMm: 2.6,
+            fontSizePt: 4.6, fontWeight: 'bold', color: '#091315', align: 'center', zIndex: 5,
+          }
+        );
+      }
       if (includeBack) {
+        if (includeHeaderFooter) {
+          back.push(
+            {
+              id: uid('bname'), type: 'SCHOOL_NAME', label: 'School Name', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: true, minFontSizePt: 4.5, backgroundColor: '',
+              xMm: 3.5, yMm: 3.5, widthMm: 47, heightMm: 6,
+              fontSizePt: 7, fontWeight: 'bold', color: hfColor, align: 'center', zIndex: 3,
+            },
+            {
+              id: uid('bsub'), type: 'STATIC_TEXT', label: 'Back Subtitle', showLabel: false,
+              text: 'STUDENT DETAILS & EMERGENCY CONTACT',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 3.5, yMm: 10.2, widthMm: 47, heightMm: 3.4,
+              fontSizePt: 4.2, fontWeight: 'normal', color: hfColor, align: 'center', zIndex: 3,
+            },
+            {
+              id: uid('bfoot'), type: 'SCHOOL_ADDRESS', label: 'Footer Address', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: true, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 3, yMm: 80.2, widthMm: 48, heightMm: 3.6,
+              fontSizePt: 4.5, fontWeight: 'bold', color: hfColor, align: 'center', zIndex: 3,
+            }
+          );
+        }
         back.push(
           {
             id: uid('bld'), type: 'STUDENT_FIELD', fieldKey: 'bloodGroup', label: 'Blood Group', showLabel: true,
-            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-            xMm: 4, yMm: 24, widthMm: 46, heightMm: 4,
-            fontSizePt: 7, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 3.5, yMm: 18, widthMm: 47, heightMm: 3.8,
+            fontSizePt: 6.5, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
           },
           {
             id: uid('addr'), type: 'STUDENT_FIELD', fieldKey: 'address', label: 'Address', showLabel: true,
-            visible: true, autoFit: true, allowWrap: true, minFontSizePt: 4.5,
-            xMm: 4, yMm: 30, widthMm: 46, heightMm: 12,
-            fontSizePt: 6.5, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+            visible: true, autoFit: true, allowWrap: true, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 3.5, yMm: 22.8, widthMm: 47, heightMm: 10.5,
+            fontSizePt: 6.0, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
           },
           {
             id: uid('bmob'), type: 'STUDENT_FIELD', fieldKey: 'mobileNumber', label: 'Contact', showLabel: true,
-            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-            xMm: 4, yMm: 44, widthMm: 46, heightMm: 4,
-            fontSizePt: 6.8, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
-          },
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 3.5, yMm: 34.2, widthMm: 47, heightMm: 3.8,
+            fontSizePt: 6.4, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
+          }
+        );
+        if (includeHeaderFooter) {
+          back.push(
+            {
+              id: uid('insthdr'), type: 'STATIC_TEXT', label: 'Instructions Heading', showLabel: false,
+              text: 'INSTRUCTIONS / TERMS',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4, backgroundColor: '',
+              xMm: 3.5, yMm: 40.0, widthMm: 47, heightMm: 3.2,
+              fontSizePt: 5.2, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
+            },
+            {
+              id: uid('insttxt'), type: 'STATIC_TEXT', label: 'Instructions Body', showLabel: false,
+              text: '1. Carry this card daily.\n2. Non-transferable.\n3. If found, return to school office.',
+              visible: true, autoFit: true, allowWrap: true, minFontSizePt: 4, backgroundColor: '',
+              xMm: 3.5, yMm: 43.6, widthMm: 47, heightMm: 10.5,
+              fontSizePt: 4.7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+            },
+            {
+              id: uid('bphone'), type: 'SCHOOL_CONTACT', label: 'School Phone', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 19.5, yMm: 67.4, widthMm: 31, heightMm: 3.2,
+              fontSizePt: 4.8, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
+            },
+            {
+              id: uid('bemail'), type: 'SCHOOL_EMAIL', label: 'School Email', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 19.5, yMm: 71.0, widthMm: 31, heightMm: 3.2,
+              fontSizePt: 4.5, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+            }
+          );
+        }
+        back.push(
           {
             id: uid('qr'), type: 'QR_CODE', fieldKey: 'admissionNumber', label: 'Student QR Code', showLabel: false,
             qrPayloadMode: 'admissionNumber', visible: true, color: '#091315', backgroundColor: '#FFFFFF',
-            xMm: 4, yMm: 62, widthMm: 13.5, heightMm: 13.5, zIndex: 6,
+            xMm: 3.5, yMm: 58, widthMm: 13.5, heightMm: 13.5, zIndex: 6,
           },
           {
             id: uid('bc'), type: 'BARCODE', fieldKey: 'admissionNumber', label: 'Student Barcode', showLabel: true,
             barcodeFormat: 'CODE128', qrPayloadMode: 'admissionNumber', visible: true,
             color: '#091315', backgroundColor: '#FFFFFF',
-            xMm: 20, yMm: 64.5, widthMm: 30, heightMm: 8.5, zIndex: 6,
+            xMm: 19.5, yMm: 58, widthMm: 31, heightMm: 8, zIndex: 6,
           }
         );
       }
     } else {
-      front.push(
-        {
-          id: uid('photo'), type: 'STUDENT_PHOTO', label: 'Student Photo', showLabel: false,
-          visible: true, photoShape: 'rounded', photoFit: 'cover',
-          strokeColor: '', strokeWidthMm: 0, backgroundColor: '',
-          xMm: 4.5, yMm: 16, widthMm: 20, heightMm: 25, borderRadiusMm: 1.5, zIndex: 4,
-        },
-        {
-          id: uid('name'), type: 'STUDENT_FIELD', fieldKey: 'fullName', label: 'Name', showLabel: false,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 5,
-          xMm: 27.5, yMm: 16, widthMm: 53, heightMm: 5.5,
-          fontSizePt: 9.5, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
-        },
-        {
-          id: uid('id'), type: 'STUDENT_FIELD', fieldKey: 'admissionNumber', label: 'ID', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 27.5, yMm: 22.5, widthMm: 53, heightMm: 4,
-          fontSizePt: 7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
-        },
-        {
-          id: uid('cls'), type: 'STUDENT_FIELD', fieldKey: 'classDivision', label: 'Class', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 27.5, yMm: 27, widthMm: 53, heightMm: 4,
-          fontSizePt: 7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
-        },
-        {
-          id: uid('roll'), type: 'STUDENT_FIELD', fieldKey: 'rollNumber', label: 'Roll', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 27.5, yMm: 31.5, widthMm: 53, heightMm: 4,
-          fontSizePt: 7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
-        },
-        {
-          id: uid('dob'), type: 'STUDENT_FIELD', fieldKey: 'dateOfBirth', label: 'DOB', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 27.5, yMm: 36, widthMm: 53, heightMm: 4,
-          fontSizePt: 7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
-        },
-        {
-          id: uid('mob'), type: 'STUDENT_FIELD', fieldKey: 'mobileNumber', label: 'Phone', showLabel: true,
-          visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-          xMm: 27.5, yMm: 40.5, widthMm: 53, heightMm: 4,
-          fontSizePt: 7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+      if (includeFront) {
+        if (includeHeaderFooter) {
+          front.push(
+            {
+              id: uid('logo'), type: 'SCHOOL_LOGO', label: 'School Logo', showLabel: false,
+              visible: true, backgroundColor: '', strokeColor: '', strokeWidthMm: 0,
+              xMm: 3.5, yMm: 2.5, widthMm: 9, heightMm: 9, borderRadiusMm: 1, zIndex: 3,
+            },
+            {
+              id: uid('sname'), type: 'SCHOOL_NAME', label: 'School Name', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+              xMm: 14, yMm: 2.3, widthMm: 68, heightMm: 4.8,
+              fontSizePt: 8.0, fontWeight: 'bold', color: hfColor, align: 'left', zIndex: 3,
+            },
+            {
+              id: uid('saddr'), type: 'SCHOOL_ADDRESS', label: 'School Address', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 14, yMm: 7.2, widthMm: 68, heightMm: 3.0,
+              fontSizePt: 4.7, fontWeight: 'normal', color: hfColor, align: 'left', zIndex: 3,
+            },
+            {
+              id: uid('ftitle'), type: 'STATIC_TEXT', label: 'Card Title', showLabel: false,
+              text: 'STUDENT IDENTITY CARD',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 14, yMm: 10.4, widthMm: 68, heightMm: 2.6,
+              fontSizePt: 4.4, fontWeight: 'bold', color: hfColor, align: 'left', zIndex: 3,
+            },
+            {
+              id: uid('fweb'), type: 'SCHOOL_WEBSITE', label: 'School Website', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 4, yMm: 49.0, widthMm: 77.6, heightMm: 3.0,
+              fontSizePt: 4.8, fontWeight: 'bold', color: hfColor, align: 'center', zIndex: 3,
+            }
+          );
         }
-      );
+        front.push(
+          {
+            id: uid('photo'), type: 'STUDENT_PHOTO', label: 'Student Photo', showLabel: false,
+            visible: true, photoShape: 'rounded', photoFit: 'cover',
+            strokeColor: '', strokeWidthMm: 0, backgroundColor: '',
+            xMm: 4.5, yMm: 16, widthMm: 19.5, heightMm: 24, borderRadiusMm: 1.5, zIndex: 4,
+          },
+          {
+            id: uid('name'), type: 'STUDENT_FIELD', fieldKey: 'fullName', label: 'Name', showLabel: false,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 5, backgroundColor: '',
+            xMm: 27, yMm: 16, widthMm: 54, heightMm: 4.8,
+            fontSizePt: 9.0, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('id'), type: 'STUDENT_FIELD', fieldKey: 'admissionNumber', label: 'ID', showLabel: true,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 27, yMm: 21.5, widthMm: 54, heightMm: 3.6,
+            fontSizePt: 6.7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('cls'), type: 'STUDENT_FIELD', fieldKey: 'classDivision', label: 'Class', showLabel: true,
+            valueFormat: 'short_dash',
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 27, yMm: 25.5, widthMm: 54, heightMm: 3.6,
+            fontSizePt: 6.7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('roll'), type: 'STUDENT_FIELD', fieldKey: 'rollNumber', label: 'Roll', showLabel: true,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 27, yMm: 29.5, widthMm: 54, heightMm: 3.6,
+            fontSizePt: 6.7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('dob'), type: 'STUDENT_FIELD', fieldKey: 'dateOfBirth', label: 'DOB', showLabel: true,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 27, yMm: 33.5, widthMm: 54, heightMm: 3.6,
+            fontSizePt: 6.7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('mob'), type: 'STUDENT_FIELD', fieldKey: 'mobileNumber', label: 'Phone', showLabel: true,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 27, yMm: 37.5, widthMm: 33, heightMm: 3.6,
+            fontSizePt: 6.7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+          },
+          {
+            id: uid('sig'), type: 'SCHOOL_SIGNATURE', label: 'Principal Signature', showLabel: false,
+            visible: true, backgroundColor: '', strokeColor: '', strokeWidthMm: 0,
+            xMm: 62, yMm: 39.8, widthMm: 18, heightMm: 4.8, zIndex: 5,
+          },
+          {
+            id: uid('siglbl'), type: 'STATIC_TEXT', label: 'Signature Label', showLabel: false,
+            text: 'Principal',
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+            xMm: 62, yMm: 44.8, widthMm: 18, heightMm: 2.6,
+            fontSizePt: 4.4, fontWeight: 'bold', color: '#091315', align: 'center', zIndex: 5,
+          }
+        );
+      }
       if (includeBack) {
+        if (includeHeaderFooter) {
+          back.push(
+            {
+              id: uid('bname'), type: 'SCHOOL_NAME', label: 'School Name', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+              xMm: 4, yMm: 2.2, widthMm: 77.6, heightMm: 4.4,
+              fontSizePt: 7.2, fontWeight: 'bold', color: hfColor, align: 'center', zIndex: 3,
+            },
+            {
+              id: uid('bsub'), type: 'STATIC_TEXT', label: 'Back Subtitle', showLabel: false,
+              text: 'STUDENT DETAILS & EMERGENCY CONTACT',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 4, yMm: 6.7, widthMm: 77.6, heightMm: 2.8,
+              fontSizePt: 4.4, fontWeight: 'normal', color: hfColor, align: 'center', zIndex: 3,
+            },
+            {
+              id: uid('bfoot'), type: 'SCHOOL_ADDRESS', label: 'Footer Address', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 4, yMm: 49.0, widthMm: 77.6, heightMm: 3.0,
+              fontSizePt: 4.6, fontWeight: 'bold', color: hfColor, align: 'center', zIndex: 3,
+            }
+          );
+        }
         back.push(
           {
             id: uid('bld'), type: 'STUDENT_FIELD', fieldKey: 'bloodGroup', label: 'Blood Group', showLabel: true,
-            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-            xMm: 5, yMm: 14, widthMm: 52, heightMm: 4,
-            fontSizePt: 7.5, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 4.5, yMm: 12.5, widthMm: 54, heightMm: 3.6,
+            fontSizePt: 7.0, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
           },
           {
             id: uid('addr'), type: 'STUDENT_FIELD', fieldKey: 'address', label: 'Address', showLabel: true,
-            visible: true, autoFit: true, allowWrap: true, minFontSizePt: 4.5,
-            xMm: 5, yMm: 19.5, widthMm: 54, heightMm: 11,
-            fontSizePt: 7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+            visible: true, autoFit: true, allowWrap: true, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 4.5, yMm: 16.5, widthMm: 54, heightMm: 8.8,
+            fontSizePt: 6.4, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
           },
           {
             id: uid('bmob'), type: 'STUDENT_FIELD', fieldKey: 'mobileNumber', label: 'Contact', showLabel: true,
-            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5,
-            xMm: 5, yMm: 32, widthMm: 52, heightMm: 4,
-            fontSizePt: 7.5, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
-          },
+            visible: true, autoFit: true, allowWrap: false, minFontSizePt: 4.5, backgroundColor: '',
+            xMm: 4.5, yMm: 26.0, widthMm: 54, heightMm: 3.6,
+            fontSizePt: 6.9, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
+          }
+        );
+        if (includeHeaderFooter) {
+          back.push(
+            {
+              id: uid('insttxt'), type: 'STATIC_TEXT', label: 'Instructions', showLabel: false,
+              text: '1. Carry this card daily. 2. Non-transferable. 3. If found, return to school office.',
+              visible: true, autoFit: true, allowWrap: true, minFontSizePt: 4, backgroundColor: '',
+              xMm: 4.5, yMm: 30.5, widthMm: 54, heightMm: 6.2,
+              fontSizePt: 4.8, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+            },
+            {
+              id: uid('bphone'), type: 'SCHOOL_CONTACT', label: 'School Phone', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 42, yMm: 37.8, widthMm: 39, heightMm: 3.4,
+              fontSizePt: 5.0, fontWeight: 'bold', color: '#091315', align: 'left', zIndex: 5,
+            },
+            {
+              id: uid('bemail'), type: 'SCHOOL_EMAIL', label: 'School Email', showLabel: false, text: '',
+              visible: true, autoFit: true, allowWrap: false, minFontSizePt: 3.8, backgroundColor: '',
+              xMm: 42, yMm: 41.6, widthMm: 39, heightMm: 3.4,
+              fontSizePt: 4.7, fontWeight: 'normal', color: '#091315', align: 'left', zIndex: 5,
+            }
+          );
+        }
+        back.push(
           {
             id: uid('qr'), type: 'QR_CODE', fieldKey: 'admissionNumber', label: 'Student QR Code', showLabel: false,
             qrPayloadMode: 'admissionNumber', visible: true, color: '#091315', backgroundColor: '#FFFFFF',
-            xMm: 63, yMm: 14, widthMm: 17, heightMm: 17, zIndex: 6,
+            xMm: 63, yMm: 13, widthMm: 17.5, heightMm: 17.5, zIndex: 6,
           },
           {
             id: uid('bc'), type: 'BARCODE', fieldKey: 'admissionNumber', label: 'Student Barcode', showLabel: true,
             barcodeFormat: 'CODE128', qrPayloadMode: 'admissionNumber', visible: true,
             color: '#091315', backgroundColor: '#FFFFFF',
-            xMm: 5, yMm: 38.5, widthMm: 34, heightMm: 8.5, zIndex: 6,
+            xMm: 4.5, yMm: 37.8, widthMm: 34, heightMm: 7.5, zIndex: 6,
           }
         );
       }
@@ -529,7 +722,7 @@ export function SmartImportWizard({
   const handleUploadBlankTemplate = async (e) => {
     e.preventDefault();
     if (!frontFile) {
-      setError('Upload your blank front card design image (JPG, PNG, or WebP).');
+      setError('Upload your blank card design image (JPG, PNG, or WebP).');
       return;
     }
     const lower = frontFile.name.toLowerCase();
@@ -537,61 +730,113 @@ export function SmartImportWizard({
       setError('For Blank Template mode, upload a PNG, JPG, or WebP image (use the JSON / SVG tab for SVG or JSON files).');
       return;
     }
+
+    const primarySide = page0Side === 'back' ? 'back' : 'front';
+    const hasSecond = sidesMode === 'two' && Boolean(backFile);
+    const secondarySide = page1Side === 'front' ? 'front' : 'back';
+    if (hasSecond && primarySide === secondarySide) {
+      setError('Please assign one file to Front and the other file to Back.');
+      return;
+    }
+
     setError('');
     setBusy(true);
     try {
       const isPortrait = heightMm > widthMm * 1.05;
-      const includeBack = sidesMode === 'two' && Boolean(backFile);
+      const includeFront = primarySide === 'front' || (hasSecond && secondarySide === 'front');
+      const includeBack = primarySide === 'back' || (hasSecond && secondarySide === 'back');
       const { front, back } = addStarterFields
-        ? buildStarterElements(isPortrait, addSchoolHeaderSlots, includeBack)
+        ? buildStarterElements(isPortrait, addHeaderFooterSlots, includeFront, includeBack, headerFooterTextColor)
         : { front: [], back: [] };
 
-      const createRes = await apiRequest('/api/templates', {
-        method: 'POST',
-        body: {
-          name: (name.trim() || frontFile.name.replace(/\.[^.]+$/, '') || 'School ID Card').slice(0, 100),
-          description: 'Uploaded blank card background with editable dynamic fields',
+      let latestTpl = null;
+
+      // Single-side update onto current active template (e.g. Back-only upload keeps existing Front intact!)
+      const isSingleSideMerge = !hasSecond && Boolean(activeTemplate?._id) && keepActiveOtherSide;
+      if (isSingleSideMerge) {
+        const draftRes = await apiRequest(`/api/templates/${activeTemplate._id}/ensure-draft`, {
+          method: 'POST',
+        });
+        const base = draftRes.template;
+        const payload = {
+          name: base.name,
+          description: base.description || '',
           cardSize: {
-            preset: isPortrait ? 'CR80_PORTRAIT' : 'CR80_LANDSCAPE',
-            widthMm: Number(widthMm),
-            heightMm: Number(heightMm),
-            safeMarginMm: isPortrait ? 2.5 : 3.0,
+            preset: base.cardSize?.preset || (isPortrait ? 'CR80_PORTRAIT' : 'CR80_LANDSCAPE'),
+            widthMm: Number(base.cardSize?.widthMm || widthMm),
+            heightMm: Number(base.cardSize?.heightMm || heightMm),
+            safeMarginMm: Number(base.cardSize?.safeMarginMm ?? (isPortrait ? 2.5 : 3.0)),
           },
-          theme: {
+          theme: base.theme || {
             primaryColor: '#091315',
             accentColor: '#091315',
             backgroundColor: '#FFFFFF',
             textColor: '#091315',
             fontFamily: 'Helvetica',
           },
-          frontElements: front,
-          backElements: back,
-        },
-      });
-
-      let latestTpl = createRes.template;
-
-      // Upload crisp blank Front background straight into GridFS/R2
-      const fdFront = new FormData();
-      fdFront.append('background', frontFile);
-      const frontBgRes = await apiRequest(`/api/templates/${latestTpl._id}/background/front`, {
-        method: 'POST',
-        body: fdFront,
-      });
-      latestTpl = frontBgRes.template || latestTpl;
-
-      // Upload optional blank Back background
-      if (includeBack && backFile) {
-        const fdBack = new FormData();
-        fdBack.append('background', backFile);
-        const backBgRes = await apiRequest(`/api/templates/${latestTpl._id}/background/back`, {
-          method: 'POST',
-          body: fdBack,
+          frontElements: (primarySide === 'front' ? front : base.frontElements || []).map((el) => {
+            const clean = { ...el };
+            delete clean.assetUrl;
+            return clean;
+          }),
+          backElements: (primarySide === 'back' ? back : base.backElements || []).map((el) => {
+            const clean = { ...el };
+            delete clean.assetUrl;
+            return clean;
+          }),
+        };
+        const updRes = await apiRequest(`/api/templates/${base._id}`, {
+          method: 'PUT',
+          body: payload,
         });
-        latestTpl = backBgRes.template || latestTpl;
+        latestTpl = updRes.template || base;
+      } else {
+        const createRes = await apiRequest('/api/templates', {
+          method: 'POST',
+          body: {
+            name: (name.trim() || frontFile.name.replace(/\.[^.]+$/, '') || 'School ID Card').slice(0, 100),
+            description: 'Uploaded blank card background with editable dynamic fields',
+            cardSize: {
+              preset: isPortrait ? 'CR80_PORTRAIT' : 'CR80_LANDSCAPE',
+              widthMm: Number(widthMm),
+              heightMm: Number(heightMm),
+              safeMarginMm: isPortrait ? 2.5 : 3.0,
+            },
+            theme: {
+              primaryColor: '#091315',
+              accentColor: '#091315',
+              backgroundColor: '#FFFFFF',
+              textColor: '#091315',
+              fontFamily: 'Helvetica',
+            },
+            frontElements: front,
+            backElements: back,
+          },
+        });
+        latestTpl = createRes.template;
       }
 
-      onConverted?.(latestTpl);
+      // Upload primary file strictly to its CHOSEN side (front OR back — never hardcoded to front!)
+      const fdPrimary = new FormData();
+      fdPrimary.append('background', frontFile);
+      const primaryBgRes = await apiRequest(`/api/templates/${latestTpl._id}/background/${primarySide}`, {
+        method: 'POST',
+        body: fdPrimary,
+      });
+      latestTpl = primaryBgRes.template || latestTpl;
+
+      // Upload optional secondary file strictly to its chosen side
+      if (hasSecond && backFile) {
+        const fdSecondary = new FormData();
+        fdSecondary.append('background', backFile);
+        const secondaryBgRes = await apiRequest(`/api/templates/${latestTpl._id}/background/${secondarySide}`, {
+          method: 'POST',
+          body: fdSecondary,
+        });
+        latestTpl = secondaryBgRes.template || latestTpl;
+      }
+
+      onConverted?.(latestTpl, primarySide);
     } catch (err) {
       setError(err.message || 'Could not upload blank template.');
     } finally {
@@ -856,20 +1101,6 @@ export function SmartImportWizard({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => setImportMode('vector')}
-                        className={`p-3 rounded-lg border text-left transition-colors ${
-                          importMode === 'vector'
-                            ? 'bg-ink text-cream border-ink'
-                            : 'bg-cream text-ink border-ink/30 hover:bg-ink/5'
-                        }`}
-                      >
-                        <p className="text-xs font-semibold">Editable Vectors (Recommended)</p>
-                        <p className={`text-[11px] mt-0.5 ${importMode === 'vector' ? 'text-cream/80' : 'text-ink/70'}`}>
-                          Rebuilds headers, curves, pill bars, borders, icons, and fields as independent editable layers.
-                        </p>
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => setImportMode('clean_bg')}
                         className={`p-3 rounded-lg border text-left transition-colors ${
                           importMode === 'clean_bg'
@@ -877,9 +1108,23 @@ export function SmartImportWizard({
                             : 'bg-cream text-ink border-ink/30 hover:bg-ink/5'
                         }`}
                       >
-                        <p className="text-xs font-semibold">Exact Artwork + Editable Fields</p>
+                        <p className="text-xs font-semibold">Exact Artwork + Editable Fields (Recommended)</p>
                         <p className={`text-[11px] mt-0.5 ${importMode === 'clean_bg' ? 'text-cream/80' : 'text-ink/70'}`}>
-                          Keeps original gradients, rings, and graphics; clears old text/photo/codes and adds live fields on top.
+                          Keeps original gradients, waves, rings, and pills; clears old student text/photo/codes and adds live fields on top.
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setImportMode('vector')}
+                        className={`p-3 rounded-lg border text-left transition-colors ${
+                          importMode === 'vector'
+                            ? 'bg-ink text-cream border-ink'
+                            : 'bg-cream text-ink border-ink/30 hover:bg-ink/5'
+                        }`}
+                      >
+                        <p className="text-xs font-semibold">Editable Vectors (Beta)</p>
+                        <p className={`text-[11px] mt-0.5 ${importMode === 'vector' ? 'text-cream/80' : 'text-ink/70'}`}>
+                          Rebuilds headers, curves, pill bars, borders, icons, and fields as independent editable vector layers.
                         </p>
                       </button>
                     </div>
@@ -1003,6 +1248,17 @@ export function SmartImportWizard({
 
               {uploadTab === 'blank' ? (
                 <div className="space-y-2">
+                  {sidesMode === 'one' && activeTemplate?._id && (
+                    <label className="flex items-center gap-2 text-xs text-ink font-medium cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={keepActiveOtherSide}
+                        onChange={(e) => setKeepActiveOtherSide(e.target.checked)}
+                        className="accent-ink"
+                      />
+                      Keep my active card&apos;s {page0Side === 'back' ? 'Front' : 'Back'} design and update only the {page0Side === 'back' ? 'Back' : 'Front'} side
+                    </label>
+                  )}
                   <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
                     <input
                       type="checkbox"
@@ -1010,18 +1266,44 @@ export function SmartImportWizard({
                       onChange={(e) => setAddStarterFields(e.target.checked)}
                       className="accent-ink"
                     />
-                    Add starter student fields automatically (Photo, Name, Class, Roll, ID, DOB, Phone, QR/Barcode)
+                    {sidesMode === 'one' && page0Side === 'back'
+                      ? 'Add starter Back fields automatically (Blood Group, Address, Contact, QR Code, Barcode)'
+                      : 'Add starter student fields automatically (Photo, Name, Class, Roll, ID, DOB, Phone, Signature, QR/Barcode)'}
                   </label>
                   {addStarterFields && (
-                    <label className="flex items-center gap-2 text-xs text-ink/80 cursor-pointer pl-5">
-                      <input
-                        type="checkbox"
-                        checked={addSchoolHeaderSlots}
-                        onChange={(e) => setAddSchoolHeaderSlots(e.target.checked)}
-                        className="accent-ink"
-                      />
-                      Also add live School Logo &amp; School Name slots (leave unchecked if already printed on your blank design)
-                    </label>
+                    <div className="space-y-1.5 pl-5">
+                      <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={addHeaderFooterSlots}
+                          onChange={(e) => setAddHeaderFooterSlots(e.target.checked)}
+                          className="accent-ink"
+                        />
+                        Include editable Header &amp; Footer text (School Name, Address, Title, Instructions, Contact, Website) — uncheck if already printed on your blank design
+                      </label>
+                      {addHeaderFooterSlots && (
+                        <div className="flex flex-wrap items-center gap-2 pl-5 text-[11px] text-ink/80">
+                          <span>Header/Footer text color:</span>
+                          {[
+                            { value: '#FFFFFF', label: 'White (dark banner)' },
+                            { value: '#091315', label: 'Dark (light banner)' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => setHeaderFooterTextColor(opt.value)}
+                              className={`px-2 py-0.5 rounded border font-semibold ${
+                                headerFooterTextColor === opt.value
+                                  ? 'bg-ink text-cream border-ink'
+                                  : 'bg-cream text-ink border-ink/30 hover:bg-ink/5'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               ) : uploadTab === 'ai' ? (
@@ -1097,7 +1379,7 @@ export function SmartImportWizard({
                   />
                 </div>
                 <p className="text-[11px] text-ink/70">
-                  Usually takes 15–60 seconds depending on sides. Sample values are stripped automatically.
+                  Usually takes 10–30 seconds depending on sides. Sample values are stripped automatically.
                 </p>
               </div>
               {draft?._id && ['QUEUED', 'ANALYZING'].includes(draft.status) && (

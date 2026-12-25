@@ -107,7 +107,7 @@ export function BulkImportPage() {
     try {
       const fd = new FormData();
       fd.append('spreadsheet', spreadsheetFile);
-      fd.append('photosZip', zipFile);
+      if (zipFile) fd.append('photosZip', zipFile);
       fd.append('mapping', JSON.stringify(mapping));
 
       const res = await apiRequest('/api/import/commit', {
@@ -272,6 +272,10 @@ export function BulkImportPage() {
               </h2>
               <p className="text-xs text-ink/65">
                 ZIP Archive: {inspectData.zipSummary?.validPhotoCount || 0} valid image(s) detected
+                {Array.isArray(inspectData.fieldDefinitions) &&
+                inspectData.fieldDefinitions.some((f) => f.builtIn === false)
+                  ? ` · ${inspectData.fieldDefinitions.filter((f) => f.builtIn === false).length} custom field(s) synced`
+                  : ''}
               </p>
             </div>
             <button
@@ -436,68 +440,90 @@ export function BulkImportPage() {
             </button>
           </div>
 
-          <div className="bg-cream border border-ink/20 rounded-xl overflow-hidden">
-            <div className="overflow-x-auto max-h-[460px]">
-              <table className="min-w-full divide-y divide-ink/20 text-xs">
-                <thead className="bg-cream sticky top-0 text-left font-semibold text-ink/75 uppercase">
-                  <tr>
-                    <th className="px-3 py-2.5">Row</th>
-                    <th className="px-3 py-2.5">Adm No</th>
-                    <th className="px-3 py-2.5">Full Name</th>
-                    <th className="px-3 py-2.5">Class / Div</th>
-                    <th className="px-3 py-2.5">DOB / Blood</th>
-                    <th className="px-3 py-2.5">Photo Match</th>
-                    <th className="px-3 py-2.5">Status / Issues</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-ink/15">
-                  {validationResult.previewRows.map((row) => (
-                    <tr
-                      key={row.rowNumber}
-                      className={row.valid ? 'bg-cream' : 'bg-ink/5'}
-                    >
-                      <td className="px-3 py-2 font-mono">{row.rowNumber}</td>
-                      <td className="px-3 py-2 font-mono font-semibold">
-                        {row.mapped.admissionNumber || '—'}
-                      </td>
-                      <td className="px-3 py-2 font-medium">{row.mapped.fullName || '—'}</td>
-                      <td className="px-3 py-2">
-                        {row.mapped.className} {row.mapped.division} (#{row.mapped.rollNumber})
-                      </td>
-                      <td className="px-3 py-2">
-                        {row.mapped.dateOfBirth} • {row.mapped.bloodGroup}
-                      </td>
-                      <td className="px-3 py-2">
-                        {row.photoMatched ? (
-                          <span className="text-ink font-semibold">
-                            {row.photoFilename}
-                          </span>
-                        ) : (
-                          <span className="text-ink font-semibold">Missing</span>
+          {(() => {
+            const customSpecs = (validationResult.fieldSpecs || []).filter((s) => s.builtIn === false);
+            return (
+              <div className="bg-cream border border-ink/20 rounded-xl overflow-hidden">
+                <div className="overflow-x-auto max-h-[460px]">
+                  <table className="min-w-full divide-y divide-ink/20 text-xs">
+                    <thead className="bg-cream sticky top-0 text-left font-semibold text-ink/75 uppercase">
+                      <tr>
+                        <th className="px-3 py-2.5">Row</th>
+                        <th className="px-3 py-2.5">Adm No</th>
+                        <th className="px-3 py-2.5">Full Name</th>
+                        <th className="px-3 py-2.5">Class / Div</th>
+                        <th className="px-3 py-2.5">DOB / Blood</th>
+                        {customSpecs.length > 0 && (
+                          <th className="px-3 py-2.5">Custom Fields</th>
                         )}
-                      </td>
-                      <td className="px-3 py-2">
-                        {row.valid ? (
-                          <span className="inline-flex items-center gap-1 text-ink font-semibold">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Valid
-                          </span>
-                        ) : (
-                          <ul className="space-y-0.5 text-ink">
-                            {row.errors.map((errMsg, idx) => (
-                              <li key={idx} className="flex items-start gap-1">
-                                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                <span>{errMsg}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                        <th className="px-3 py-2.5">Photo Match</th>
+                        <th className="px-3 py-2.5">Status / Issues</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ink/15">
+                      {validationResult.previewRows.map((row) => (
+                        <tr
+                          key={row.rowNumber}
+                          className={row.valid ? 'bg-cream' : 'bg-ink/5'}
+                        >
+                          <td className="px-3 py-2 font-mono">{row.rowNumber}</td>
+                          <td className="px-3 py-2 font-mono font-semibold">
+                            {row.mapped.admissionNumber || '—'}
+                          </td>
+                          <td className="px-3 py-2 font-medium">{row.mapped.fullName || '—'}</td>
+                          <td className="px-3 py-2">
+                            {row.mapped.className} {row.mapped.division} (#{row.mapped.rollNumber})
+                          </td>
+                          <td className="px-3 py-2">
+                            {row.mapped.dateOfBirth || '—'}
+                            {row.mapped.bloodGroup ? ` • ${row.mapped.bloodGroup}` : ''}
+                          </td>
+                          {customSpecs.length > 0 && (
+                            <td className="px-3 py-2 space-y-0.5 max-w-[200px]">
+                              {customSpecs.map((cs) => {
+                                const val = row.customFields?.[cs.key] ?? row.mapped?.[cs.key];
+                                return (
+                                  <div key={cs.key} className="truncate">
+                                    <span className="font-semibold text-ink/75">{cs.label}:</span>{' '}
+                                    <span>{val || '—'}</span>
+                                  </div>
+                                );
+                              })}
+                            </td>
+                          )}
+                          <td className="px-3 py-2">
+                            {row.photoMatched ? (
+                              <span className="text-ink font-semibold">
+                                {row.photoFilename}
+                              </span>
+                            ) : (
+                              <span className="text-ink font-semibold">Missing</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2">
+                            {row.valid ? (
+                              <span className="inline-flex items-center gap-1 text-ink font-semibold">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Valid
+                              </span>
+                            ) : (
+                              <ul className="space-y-0.5 text-ink">
+                                {row.errors.map((errMsg, idx) => (
+                                  <li key={idx} className="flex items-start gap-1">
+                                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                    <span>{errMsg}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 

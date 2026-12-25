@@ -83,6 +83,11 @@ const templateElementSchema = new mongoose.Schema(
     groupId: { type: String, default: '' },
     label: { type: String, default: '' },
     showLabel: { type: Boolean, default: true },
+    valueFormat: {
+      type: String,
+      enum: ['', 'full', 'short_dash', 'numeric_dash', 'short_only', 'numeric_only', 'roman_dash', 'roman_only'],
+      default: 'full',
+    },
     text: { type: String, default: '' },
     assetRef: { type: String, default: '' },
     visible: { type: Boolean, default: true },
