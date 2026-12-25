@@ -1,4 +1,9 @@
-const rawBase = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const rawBase =
+  import.meta.env.VITE_API_URL !== undefined
+    ? import.meta.env.VITE_API_URL
+    : import.meta.env.DEV
+    ? 'http://localhost:5000'
+    : '';
 export const API_BASE = rawBase.replace(/\/+$/, '');
 
 // Per-session CSRF token kept strictly in JS memory (never in localStorage or sessionStorage)
