@@ -12,7 +12,7 @@ import {
 } from '../middleware/auth.js';
 import { inviteCreateRateLimiter } from '../middleware/rateLimit.js';
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
-import { ensureSchoolTemplates } from '../utils/bootstrap.js';
+import { ensureSchoolTemplates, ensureSchoolDefaultClasses } from '../utils/bootstrap.js';
 import { recordAudit } from '../utils/audit.js';
 import { sendTransactionalEmail } from '../utils/email.js';
 import { env } from '../config/env.js';
@@ -131,6 +131,7 @@ router.post(
     });
 
     await ensureSchoolTemplates(school);
+    await ensureSchoolDefaultClasses(school);
 
     await recordAudit({
       schoolId: school._id,

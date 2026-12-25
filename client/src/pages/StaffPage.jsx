@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { UserPlus, Copy, Trash2, Edit3, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { UserPlus, Copy, Check, Trash2, Edit3, Users } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { AlertBanner, EmptyState, LoadingState } from '../components/StatusFeedback';
 
@@ -9,6 +10,8 @@ export function StaffPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [inviteUrl, setInviteUrl] = useState('');
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [seedingClasses, setSeedingClasses] = useState(false);
 
   const [form, setForm] = useState({
     fullName: '',
@@ -34,12 +37,16 @@ export function StaffPage() {
     try {
       const res = await apiRequest('/api/staff');
       setData(res);
-      if (!form.classId && res.classes?.length > 0) {
-        setForm((prev) => ({
-          ...prev,
-          classId: res.classes[0]._id,
-          division: res.classes[0].divisions?.[0] || 'A',
-        }));
+      if (res.classes?.length > 0) {
+        setForm((prev) => {
+          const validExisting = res.classes.some((c) => String(c._id) === String(prev.classId));
+          if (validExisting) return prev;
+          return {
+            ...prev,
+            classId: res.classes[0]._id,
+            division: res.classes[0].divisions?.[0] || 'A',
+          };
+        });
       }
     } catch (err) {
       setError(err.message || 'Failed to load staff accounts.');
@@ -52,11 +59,45 @@ export function StaffPage() {
     loadStaff();
   }, []);
 
+  const handleQuickSeedClasses = async () => {
+    setSeedingClasses(true);
+    setError('');
+    setSuccess('');
+    try {
+      const res = await apiRequest('/api/classes/seed-defaults', { method: 'POST' });
+      setSuccess(
+        res.createdCount > 0
+          ? `Created ${res.createdCount} default classes (Standard 1–10, Divisions A & B). You can now select a class below.`
+          : 'Classes are already configured for this school.'
+      );
+      await loadStaff();
+    } catch (err) {
+      setError(err.message || 'Could not create default classes.');
+    } finally {
+      setSeedingClasses(false);
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopiedInvite(true);
+      setTimeout(() => setCopiedInvite(false), 2000);
+    } catch {
+      setError('Could not copy automatically — please select and copy the link manually.');
+    }
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
     setInviteUrl('');
+    setCopiedInvite(false);
+    if (form.role === 'TEACHER' && !form.classId) {
+      setError('Please create or select a class before adding a Class Teacher.');
+      return;
+    }
     try {
       const payload = {
         fullName: form.fullName,
@@ -157,10 +198,11 @@ export function StaffPage() {
           </div>
           <button
             type="button"
-            onClick={() => navigator.clipboard.writeText(inviteUrl)}
+            onClick={handleCopyInvite}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink text-cream text-xs font-semibold hover:opacity-90 shrink-0"
           >
-            <Copy className="h-3.5 w-3.5" /> Copy Link
+            {copiedInvite ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copiedInvite ? 'Copied!' : 'Copy Link'}
           </button>
         </div>
       )}
@@ -173,6 +215,30 @@ export function StaffPage() {
             Add or Invite Clerk / Class Teacher
           </h2>
         </div>
+
+        {form.role === 'TEACHER' && classes.length === 0 && (
+          <div className="mb-4 border border-ink/40 bg-ink/5 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-ink">
+            <span>
+              <strong>No classes configured yet.</strong> Add classes first so you can assign a Class Teacher.
+            </span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={seedingClasses}
+                onClick={handleQuickSeedClasses}
+                className="px-3 py-1.5 rounded-lg bg-ink text-cream font-semibold hover:opacity-90 disabled:opacity-50"
+              >
+                {seedingClasses ? 'Creating...' : 'Create Standard 1–10'}
+              </button>
+              <Link
+                to="/classes"
+                className="px-3 py-1.5 rounded-lg border border-ink/40 bg-cream text-ink font-semibold hover:bg-ink/5"
+              >
+                Manage Classes
+              </Link>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
@@ -225,22 +291,30 @@ export function StaffPage() {
                 </label>
                 <select
                   required
+                  disabled={classes.length === 0}
                   value={form.classId}
                   onChange={(e) => {
-                    const cls = classes.find((c) => c._id === e.target.value);
+                    const cls = classes.find((c) => String(c._id) === String(e.target.value));
                     setForm({
                       ...form,
                       classId: e.target.value,
                       division: cls?.divisions?.[0] || 'A',
                     });
                   }}
-                  className="w-full px-2.5 py-2 rounded-lg border border-ink/35 text-sm bg-cream"
+                  className="w-full px-2.5 py-2 rounded-lg border border-ink/35 text-sm bg-cream disabled:opacity-50"
                 >
-                  {classes.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.name}
-                    </option>
-                  ))}
+                  {classes.length === 0 ? (
+                    <option value="">No classes yet</option>
+                  ) : (
+                    <>
+                      <option value="">Select class</option>
+                      {classes.map((c) => (
+                        <option key={c._id} value={c._id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </>
+                  )}
                 </select>
               </div>
               <div>
@@ -296,7 +370,8 @@ export function StaffPage() {
 
             <button
               type="submit"
-              className="ml-auto px-4 py-2 rounded-lg bg-ink text-cream text-sm font-semibold hover:bg-ink"
+              disabled={form.role === 'TEACHER' && !form.classId}
+              className="ml-auto px-4 py-2 rounded-lg bg-ink text-cream text-sm font-semibold hover:opacity-90 disabled:opacity-45"
             >
               {form.mode === 'direct' ? 'Create Staff Account' : 'Create Staff Invite'}
             </button>
@@ -473,11 +548,19 @@ export function StaffPage() {
                         onClick={() => {
                           setEditingMember(m);
                           const first = m.assignedClasses?.[0];
+                          const fallbackClassId = first?.classId || classes[0]?._id || '';
+                          const matchedCls = classes.find(
+                            (c) => String(c._id) === String(fallbackClassId)
+                          );
+                          const validDiv =
+                            first?.division && matchedCls?.divisions?.includes(first.division)
+                              ? first.division
+                              : matchedCls?.divisions?.[0] || 'A';
                           setEditForm({
                             fullName: m.fullName,
                             status: m.status,
-                            classId: first?.classId || classes[0]?._id || '',
-                            division: first?.division || 'A',
+                            classId: String(fallbackClassId),
+                            division: validDiv,
                           });
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-ink/20 text-xs font-medium hover:bg-ink/5"

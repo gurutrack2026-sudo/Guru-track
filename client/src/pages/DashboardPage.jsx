@@ -112,6 +112,21 @@ export function DashboardPage() {
         )}
       </div>
 
+      {/* Quick onboarding notice if brand-new school has zero classes */}
+      {summary.totalClasses === 0 && ['PRINCIPAL', 'CLERK'].includes(user.role) && (
+        <div className="border border-ink/40 bg-ink/5 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-ink">
+          <span>
+            <strong>Setup step:</strong> No classes configured yet. Create Standard 1–10 (or custom classes) so you can assign Class Teachers and add students.
+          </span>
+          <Link
+            to="/classes"
+            className="px-3.5 py-2 rounded-lg bg-ink text-cream text-xs font-semibold hover:opacity-90 shrink-0 self-start sm:self-center"
+          >
+            Set Up Classes
+          </Link>
+        </div>
+      )}
+
       {/* KPI Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-cream border border-ink/20 rounded-xl p-4">

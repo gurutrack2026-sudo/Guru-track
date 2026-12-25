@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Plus,
   Search,
@@ -47,7 +48,7 @@ const BUILT_IN_KEYS = new Set([
 ]);
 
 export function StudentsPage() {
-  const { school } = useAuth();
+  const { user, school } = useAuth();
   const [classes, setClasses] = useState([]);
   const [fieldSchema, setFieldSchema] = useState([]);
   const [activeTemplate, setActiveTemplate] = useState(null);
@@ -67,6 +68,7 @@ export function StudentsPage() {
   });
 
   const [loading, setLoading] = useState(true);
+  const [seedingClasses, setSeedingClasses] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -255,6 +257,56 @@ export function StudentsPage() {
 
       {error && <AlertBanner type="error" message={error} onClose={() => setError('')} />}
       {success && <AlertBanner type="success" message={success} onClose={() => setSuccess('')} />}
+
+      {!loading && classes.length === 0 && (
+        <div className="border border-ink/40 bg-ink/5 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-ink">
+          <span>
+            {['PRINCIPAL', 'CLERK'].includes(user?.role) ? (
+              <>
+                <strong>No classes configured yet.</strong> Create classes before adding students (Add Student stays disabled until a class exists).
+              </>
+            ) : (
+              <>
+                <strong>No class assigned yet.</strong> Ask your school Principal to assign a class and division to your account.
+              </>
+            )}
+          </span>
+          {['PRINCIPAL', 'CLERK'].includes(user?.role) && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={seedingClasses}
+                onClick={async () => {
+                  setSeedingClasses(true);
+                  setError('');
+                  try {
+                    const res = await apiRequest('/api/classes/seed-defaults', { method: 'POST' });
+                    setClasses(res.classes || []);
+                    setSuccess(
+                      res.createdCount > 0
+                        ? `Created ${res.createdCount} default classes (Standard 1–10, Divisions A & B).`
+                        : 'Classes loaded.'
+                    );
+                  } catch (err) {
+                    setError(err.message || 'Could not create default classes.');
+                  } finally {
+                    setSeedingClasses(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-ink text-cream font-semibold hover:opacity-90 disabled:opacity-50"
+              >
+                {seedingClasses ? 'Creating...' : 'Create Standard 1–10'}
+              </button>
+              <Link
+                to="/classes"
+                className="px-3 py-1.5 rounded-lg border border-ink/40 bg-cream text-ink font-semibold hover:bg-ink/5"
+              >
+                Manage Classes
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="bg-cream border border-ink/20 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">

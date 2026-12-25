@@ -5,6 +5,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   Copy,
+  Check,
   Edit3,
   Power,
   Trash2,
@@ -18,6 +19,7 @@ export function SuperAdminPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [createdInviteUrl, setCreatedInviteUrl] = useState('');
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
   // School form
   const [editingSchoolId, setEditingSchoolId] = useState(null);
@@ -71,11 +73,17 @@ export function SuperAdminPage() {
         });
         setSuccess('School updated successfully.');
       } else {
-        await apiRequest('/api/super-admin/schools', {
+        const res = await apiRequest('/api/super-admin/schools', {
           method: 'POST',
           body: schoolForm,
         });
-        setSuccess('School created with default ID card templates.');
+        setSuccess('School created with default ID card templates and Standards 1–10 (A, B).');
+        if (res.school?._id) {
+          setPrincipalForm((prev) => ({
+            ...prev,
+            schoolId: prev.schoolId || res.school._id,
+          }));
+        }
       }
       setEditingSchoolId(null);
       setSchoolForm({
@@ -205,10 +213,19 @@ export function SuperAdminPage() {
           </div>
           <button
             type="button"
-            onClick={() => navigator.clipboard.writeText(createdInviteUrl)}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(createdInviteUrl);
+                setCopiedInvite(true);
+                setTimeout(() => setCopiedInvite(false), 2000);
+              } catch {
+                setError('Could not copy automatically — please select and copy the link manually.');
+              }
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ink text-cream text-xs font-semibold hover:opacity-90 shrink-0"
           >
-            <Copy className="h-3.5 w-3.5" /> Copy Link
+            {copiedInvite ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copiedInvite ? 'Copied!' : 'Copy Link'}
           </button>
         </div>
       )}

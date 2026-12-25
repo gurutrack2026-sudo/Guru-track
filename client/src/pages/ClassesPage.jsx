@@ -8,6 +8,7 @@ export function ClassesPage() {
   const { school } = useAuth();
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -16,7 +17,7 @@ export function ClassesPage() {
     name: '',
     divisionsText: 'A',
     academicYear: school?.currentAcademicYear || '2026-27',
-    numericOrder: 11,
+    numericOrder: 1,
   });
 
   const loadClasses = async () => {
@@ -24,11 +25,36 @@ export function ClassesPage() {
     setError('');
     try {
       const res = await apiRequest('/api/classes');
-      setClasses(res.classes || []);
+      const list = res.classes || [];
+      setClasses(list);
+      setForm((prev) => ({
+        ...prev,
+        numericOrder: editingId ? prev.numericOrder : list.length + 1,
+        academicYear: prev.academicYear || school?.currentAcademicYear || '2026-27',
+      }));
     } catch (err) {
       setError(err.message || 'Failed to load classes.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSeedDefaults = async () => {
+    setSeeding(true);
+    setError('');
+    setSuccess('');
+    try {
+      const res = await apiRequest('/api/classes/seed-defaults', { method: 'POST' });
+      setSuccess(
+        res.createdCount > 0
+          ? `Created ${res.createdCount} default classes (Standard 1–10, Divisions A & B).`
+          : 'Classes are already configured.'
+      );
+      await loadClasses();
+    } catch (err) {
+      setError(err.message || 'Could not create default classes.');
+    } finally {
+      setSeeding(false);
     }
   };
 
@@ -181,12 +207,20 @@ export function ClassesPage() {
 
       <div className="bg-cream border border-ink/20 rounded-xl overflow-hidden">
         {classes.length === 0 ? (
-          <div className="p-6">
+          <div className="p-6 space-y-4 text-center">
             <EmptyState
               icon={Layers}
               title="No classes configured"
-              description="Add your school classes above."
+              description="Add your school classes above, or create Standard 1–10 (Divisions A & B) in one click."
             />
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={handleSeedDefaults}
+              className="px-4 py-2 rounded-lg bg-ink text-cream text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+            >
+              {seeding ? 'Creating...' : 'Create Standard 1–10 (A, B)'}
+            </button>
           </div>
         ) : (
           <div className="overflow-x-auto">

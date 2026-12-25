@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
+import { ClassRoom } from '../models/ClassRoom.js';
 import { CardTemplate } from '../models/CardTemplate.js';
 import { buildBuiltInTemplates } from './defaultTemplates.js';
 import { recordAudit } from './audit.js';
@@ -71,4 +72,37 @@ export async function ensureSchoolTemplates(school) {
     }
   }
   return CardTemplate.find({ schoolId: school._id }).sort({ createdAt: 1 });
+}
+
+/**
+ * Ensures a newly created (or empty) school starts with Standard 1–10 (Divisions A, B)
+ * so Principals can immediately assign Class Teachers and add/import students.
+ * Safe & idempotent: never modifies schools that already have classes configured.
+ */
+export async function ensureSchoolDefaultClasses(school) {
+  const existingCount = await ClassRoom.countDocuments({ schoolId: school._id });
+  if (existingCount > 0) {
+    return {
+      classes: await ClassRoom.find({ schoolId: school._id })
+        .sort({ numericOrder: 1, name: 1 })
+        .lean(),
+      createdCount: 0,
+    };
+  }
+
+  const academicYear = school.currentAcademicYear || '2026-27';
+  const docs = Array.from({ length: 10 }, (_, idx) => ({
+    schoolId: school._id,
+    name: `Standard ${idx + 1}`,
+    numericOrder: idx + 1,
+    divisions: ['A', 'B'],
+    academicYear,
+    isActive: true,
+  }));
+
+  const created = await ClassRoom.insertMany(docs);
+  return {
+    classes: created.map((c) => (typeof c.toObject === 'function' ? c.toObject() : c)),
+    createdCount: created.length,
+  };
 }

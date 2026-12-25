@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { ClassRoom } from '../models/ClassRoom.js';
+import { School } from '../models/School.js';
 import { Student } from '../models/Student.js';
 import { User } from '../models/User.js';
 import {
@@ -11,6 +12,7 @@ import {
   resolveSchoolId,
 } from '../middleware/auth.js';
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
+import { ensureSchoolDefaultClasses } from '../utils/bootstrap.js';
 import { recordAudit } from '../utils/audit.js';
 import { assertValidObjectId } from '../utils/fileValidation.js';
 
@@ -107,6 +109,30 @@ router.get(
         readyCount: countMap.get(String(c._id))?.readyCount || 0,
       })),
     });
+  })
+);
+
+router.post(
+  '/seed-defaults',
+  requireRoles('PRINCIPAL', 'CLERK'),
+  asyncHandler(async (req, res) => {
+    const schoolId = resolveSchoolId(req);
+    const school = await School.findById(schoolId).lean();
+    if (!school) {
+      throw new AppError(404, 'School not found', 'SCHOOL_NOT_FOUND');
+    }
+    const { classes, createdCount } = await ensureSchoolDefaultClasses(school);
+    if (createdCount > 0) {
+      await recordAudit({
+        schoolId,
+        actor: req.user,
+        action: 'CLASS_DEFAULT_SEEDED',
+        entityType: 'ClassRoom',
+        entityId: school._id,
+        summary: `Created ${createdCount} default classes (Standard 1–10, Divisions A & B)`,
+      });
+    }
+    res.status(createdCount > 0 ? 201 : 200).json({ classes, createdCount });
   })
 );
 
